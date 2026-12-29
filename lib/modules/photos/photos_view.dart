@@ -620,25 +620,24 @@ class _TwoColumnPhotoCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(9, 8, 9, 9),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  SizedBox(
-                    height: 34,
-                    child: Text(
-                      record.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        height: 1.32,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
+                  Text(
+                    record.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      height: 1.3,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 5),
+                  const SizedBox(height: 4),
                   Row(
                     children: [
                       Expanded(
+                        flex: 3,
                         child: Text(
                           record.workZone,
                           maxLines: 1,
@@ -650,11 +649,17 @@ class _TwoColumnPhotoCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 4),
-                      Text(
-                        formattedDate,
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          color: AppColors.textMuted,
+                      Flexible(
+                        flex: 2,
+                        child: Text(
+                          formattedDate,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            color: AppColors.textMuted,
+                          ),
                         ),
                       ),
                     ],

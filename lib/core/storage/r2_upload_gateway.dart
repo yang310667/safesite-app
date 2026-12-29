@@ -85,13 +85,21 @@ class WorkerR2PhotoGateway implements PhotoCloudUploadGateway {
       );
     }
 
-    // 1. Ensure D1 record metadata exists (idempotent on record.id)
+    // 1. Ensure D1 record metadata exists; if already created on remote, PATCH updated metadata
+    //    so note/title edits in APP stay consistent with Cloudflare D1 & SafeSite Web.
     onProgress?.call(0.1);
-    await _apiService.createOrEnsureRecord(
+    final ensureRes = await _apiService.createOrEnsureRecord(
       record: record,
       authToken: _authToken,
       userId: _userId,
     );
+    if (ensureRes['deduplicated'] == true || ensureRes['existed'] == true) {
+      await _apiService.updateRecordMetadata(
+        record: record,
+        authToken: _authToken,
+        userId: _userId,
+      );
+    }
 
     // 2. Upload each asset (original first, then optional annotated derivative separately)
     final updatedAssets = <PhotoAssetItem>[];

@@ -99,6 +99,7 @@ class QaController extends GetxController {
   }
 
   Future<void> selectQuickQuestion(QuickQuestionPreset preset) async {
+    if (isLoading.value) return;
     queryTextController.text = preset.query;
     queryMode.value = preset.mode;
     if (preset.asOfDate != null) {
@@ -110,6 +111,7 @@ class QaController extends GetxController {
   }
 
   Future<void> selectHistoryEntry(QaHistoryEntry entry) async {
+    if (isLoading.value) return;
     queryTextController.text = entry.query;
     queryMode.value = RegulationQueryMode.fromApiValue(entry.queryMode);
     asOfDate.value = entry.asOfDate ?? '';
@@ -117,11 +119,13 @@ class QaController extends GetxController {
   }
 
   Future<void> submitClarification(String optionText) async {
+    if (isLoading.value) return;
     queryTextController.text = optionText;
     await submitQuery();
   }
 
   Future<void> submitQuery() async {
+    if (isLoading.value) return;
     final trimmed = queryTextController.text.trim();
     if (trimmed.isEmpty) {
       errorMessage.value = '請先輸入想查詢的工安法規問題或現場情境。';

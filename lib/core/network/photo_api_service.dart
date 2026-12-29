@@ -155,6 +155,35 @@ class PhotoApiService {
     }
   }
 
+  Future<Map<String, dynamic>> updateRecordMetadata({
+    required PhotoRecord record,
+    required String authToken,
+    required String userId,
+  }) async {
+    try {
+      final response = await _apiClient.dio.patch<dynamic>(
+        '/api/photos/${Uri.encodeComponent(record.id)}',
+        data: {
+          'title': record.title,
+          'zoneId': record.zoneId.isNotEmpty ? record.zoneId : record.workZone,
+          'zoneName': record.workZone,
+          'contractorId': record.contractorId,
+          'contractorName': record.contractorName,
+          'category': record.category.label,
+          'description': record.notes,
+          'workType': record.workType,
+          'relatedCaseId': record.relatedCaseId.isNotEmpty
+              ? record.relatedCaseId
+              : null,
+        },
+        options: Options(headers: _authHeaders(authToken, userId)),
+      );
+      return _validateOk(response);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
   Future<void> deleteRemoteRecord({
     required String recordId,
     required String authToken,

@@ -27,7 +27,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>SafeSite 需要存取相機以拍攝工地安全巡檢與缺失改善照片。</string>
+	<string>SafeSite 需要存取相機以拍攝工地安全巡檢照片與掃描人員識別 QR Code。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>SafeSite 需要相簿權限以保存工地安全紀錄照片。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
