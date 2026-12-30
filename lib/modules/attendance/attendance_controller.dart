@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../core/network/api_client.dart';
 import '../../core/storage/auth_session_controller.dart';
@@ -33,6 +34,8 @@ class AttendanceController extends GetxController {
   final RxString errorMessage = ''.obs;
 
   // Filters
+  final TextEditingController searchTextController = TextEditingController();
+  final FocusNode searchFocusNode = FocusNode();
   final RxString searchQuery = ''.obs;
   final RxString selectedContractorId = ''.obs;
   final RxString selectedZoneId = ''.obs;
@@ -80,6 +83,7 @@ class AttendanceController extends GetxController {
     workers.clear();
     zones.clear();
     contractorOptions.clear();
+    searchTextController.clear();
     searchQuery.value = '';
     selectedContractorId.value = '';
     selectedZoneId.value = '';
@@ -94,6 +98,8 @@ class AttendanceController extends GetxController {
   @override
   void onClose() {
     _searchDebounce?.cancel();
+    searchTextController.dispose();
+    searchFocusNode.dispose();
     super.onClose();
   }
 
@@ -222,6 +228,8 @@ class AttendanceController extends GetxController {
   }
 
   void clearFilters() {
+    searchFocusNode.unfocus();
+    searchTextController.clear();
     searchQuery.value = '';
     selectedContractorId.value = '';
     selectedZoneId.value = '';

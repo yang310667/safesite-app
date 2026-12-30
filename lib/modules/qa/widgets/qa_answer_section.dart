@@ -40,9 +40,19 @@ class QaAnswerSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // 0. 明確標記資料來源類型（區分國家法規 / 工安專業知識庫 / 業主規範庫）
+        _buildKnowledgeSourceBanner(),
+        const SizedBox(height: 12),
+
         // 1. 直接答案
         _buildDirectAnswerCard(),
         const SizedBox(height: 12),
+
+        // 1B. 工安專業知識庫結構化條目卡（8 項完整欄位）
+        if (response.professionalKnowledgeEntries.isNotEmpty) ...[
+          _buildProfessionalKnowledgeSection(),
+          const SizedBox(height: 12),
+        ],
 
         // Clarification options if backend asks to narrow down
         if (response.clarificationOptions.isNotEmpty) ...[
@@ -81,9 +91,214 @@ class QaAnswerSection extends StatelessWidget {
           const SizedBox(height: 12),
         ],
 
-        // 7. 官方法規來源連結
-        _buildOfficialLinksSection(),
+        // 7. 官方法規來源連結（僅法規知識庫或含官方引用時顯示）
+        if (response.citations.isNotEmpty || !response.isProfessionalKb)
+          _buildOfficialLinksSection(),
       ],
+    );
+  }
+
+  Widget _buildKnowledgeSourceBanner() {
+    final bool isProf = response.isProfessionalKb;
+    final bool isOwner = response.isOwnerStandard;
+    final Color accent = isProf
+        ? const Color(0xFF4338CA)
+        : isOwner
+        ? AppColors.warning
+        : AppColors.primary;
+    final Color bg = isProf
+        ? const Color(0xFFEEF2FF)
+        : isOwner
+        ? AppColors.warningBg
+        : AppColors.primarySurface;
+    final Color border = isProf
+        ? const Color(0xFFC7D2FE)
+        : isOwner
+        ? AppColors.warningBorder
+        : AppColors.primaryBorder;
+    final IconData icon = isProf
+        ? Icons.auto_stories_rounded
+        : isOwner
+        ? Icons.lock_outline_rounded
+        : Icons.gavel_rounded;
+
+    return Container(
+      key: const Key('qa_source_type_banner'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 18, color: accent),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  '資料來源類型：${response.knowledgeSourceLabel}',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: accent,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (response.legalVsAdvisoryNotice.isNotEmpty) ...[
+            const SizedBox(height: 5),
+            Text(
+              response.legalVsAdvisoryNotice,
+              style: const TextStyle(
+                fontSize: 12,
+                height: 1.45,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProfessionalKnowledgeSection() {
+    const Color pkbAccent = Color(0xFF4338CA);
+    return SectionCard(
+      key: const Key('qa_professional_kb_card'),
+      title: '工安專業知識條目明細（非國家法條）',
+      icon: Icons.auto_stories_rounded,
+      accentColor: pkbAccent,
+      child: Column(
+        children: response.professionalKnowledgeEntries.map((entry) {
+          return Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceSubtle,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${entry.zhName}（${entry.id}）',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            entry.enName,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: pkbAccent,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    StatusBadge(
+                      label: entry.reviewStatusLabel,
+                      tone: entry.isHumanVerified
+                          ? BadgeTone.success
+                          : BadgeTone.warning,
+                      compact: true,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    StatusBadge(
+                      label: '資料類型：${entry.dataTypeLabel}',
+                      tone: BadgeTone.info,
+                      compact: true,
+                    ),
+                    if (entry.abbreviations.isNotEmpty)
+                      StatusBadge(
+                        label: '縮寫：${entry.abbreviations.join(' / ')}',
+                        tone: BadgeTone.primary,
+                        compact: true,
+                      ),
+                    if (entry.synonyms.isNotEmpty)
+                      StatusBadge(
+                        label: '同義詞：${entry.synonyms.take(3).join('、')}',
+                        tone: BadgeTone.neutral,
+                        compact: true,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '簡明定義：${entry.definition}',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    height: 1.55,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '工地應用情境：${entry.siteApplication}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    height: 1.55,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '參考來源：${entry.referenceSource}（版本：${entry.referenceVersion}）',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+                if (entry.relatedLawNote.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppColors.warningBg,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: AppColors.warningBorder),
+                    ),
+                    child: Text(
+                      '法律義務區分：${entry.relatedLawNote}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        height: 1.45,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          );
+        }).toList(),
+      ),
     );
   }
 

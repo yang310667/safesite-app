@@ -5,6 +5,7 @@ import '../../core/config/app_config.dart';
 import '../../core/widgets/section_card.dart';
 import '../../core/widgets/status_badge.dart';
 import '../../data/models/regulation_qa_models.dart';
+import 'professional_knowledge_view.dart';
 import 'qa_controller.dart';
 import 'regulation_article_detail_view.dart';
 import 'widgets/qa_answer_section.dart';
@@ -20,6 +21,21 @@ class QaView extends GetView<QaController> {
         appBar: AppBar(
           title: const Text('AI 工安法規快查'),
           actions: [
+            IconButton(
+              key: const Key('open_professional_kb_btn'),
+              tooltip: '工安專業知識庫',
+              icon: const Icon(Icons.auto_stories_rounded),
+              onPressed: () {
+                Get.to<dynamic>(
+                  () => ProfessionalKnowledgeView(
+                    onAskTermInQa: (q) {
+                      controller.queryTextController.text = q;
+                      controller.submitQuery();
+                    },
+                  ),
+                );
+              },
+            ),
             Obx(() {
               final health = controller.healthStatus.value;
               final checking = controller.isCheckingHealth.value;

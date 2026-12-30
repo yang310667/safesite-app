@@ -20,8 +20,10 @@ class AttendanceView extends GetView<AttendanceController> {
     final authSession = Get.find<DemoAuthSessionService>();
 
     return GestureDetector(
+      behavior: HitTestBehavior.translucent,
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         appBar: AppBar(
           title: const Text('人員進場管理'),
           actions: [
@@ -240,11 +242,31 @@ class AttendanceView extends GetView<AttendanceController> {
 
             // Prominent Search Input
             TextField(
+              key: const Key('attendance_search_field'),
+              controller: controller.searchTextController,
+              focusNode: controller.searchFocusNode,
+              textInputAction: TextInputAction.search,
               onChanged: controller.onSearchChanged,
-              decoration: const InputDecoration(
+              onSubmitted: (_) {
+                controller.searchFocusNode.unfocus();
+                controller.loadWorkers(reset: true);
+              },
+              onTapOutside: (_) => controller.searchFocusNode.unfocus(),
+              decoration: InputDecoration(
                 hintText: '搜尋人員姓名、編號（如 DEMO-W-001）或工種...',
-                prefixIcon: Icon(Icons.search_rounded, size: 20),
+                prefixIcon: const Icon(Icons.search_rounded, size: 20),
                 isDense: true,
+                suffixIcon: controller.searchQuery.value.isNotEmpty
+                    ? IconButton(
+                        tooltip: '清除搜尋',
+                        icon: const Icon(Icons.clear_rounded, size: 18),
+                        onPressed: () {
+                          controller.searchTextController.clear();
+                          controller.onSearchChanged('');
+                          controller.searchFocusNode.unfocus();
+                        },
+                      )
+                    : null,
               ),
             ),
             const SizedBox(height: 8),

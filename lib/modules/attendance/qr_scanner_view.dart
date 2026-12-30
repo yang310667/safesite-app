@@ -151,9 +151,6 @@ class _QrScannerViewState extends State<QrScannerView>
     await _pauseCamera();
     if (!mounted) return;
 
-    final ctrl = TextEditingController();
-    String? inlineError;
-
     final submitted = await showModalBottomSheet<({String value, bool isQr})>(
       context: context,
       isScrollControlled: true,
@@ -161,114 +158,12 @@ class _QrScannerViewState extends State<QrScannerView>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                16,
-                16,
-                MediaQuery.of(ctx).viewInsets.bottom + 20,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.keyboard_alt_outlined,
-                        color: AppColors.primary,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 8),
-                      const Expanded(
-                        child: Text(
-                          '手動輸入人員編號查詢',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 20),
-                        onPressed: () => Navigator.of(ctx).pop(),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    '請輸入人員編號（如 DEMO-W-075）或 SafeSite QR 代碼（如 SAFESITE:v1:DEMO:...），系統將由後端即時查詢資格狀態。',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.textSecondary,
-                      height: 1.45,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: ctrl,
-                    autofocus: true,
-                    textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      labelText: '人員編號或 SafeSite 識別碼',
-                      hintText: 'DEMO-W-075',
-                      errorText: inlineError,
-                      isDense: true,
-                    ),
-                    onSubmitted: (_) {
-                      final check = SafeSiteQrParser.validateManualInput(
-                        ctrl.text,
-                      );
-                      if (!check.isValid) {
-                        setModalState(() => inlineError = check.error);
-                        return;
-                      }
-                      Navigator.of(
-                        ctx,
-                      ).pop((value: check.value, isQr: check.isQrPayload));
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      TextButton(
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        child: const Text('取消'),
-                      ),
-                      const SizedBox(width: 8),
-                      FilledButton.icon(
-                        onPressed: () {
-                          final check = SafeSiteQrParser.validateManualInput(
-                            ctrl.text,
-                          );
-                          if (!check.isValid) {
-                            setModalState(() => inlineError = check.error);
-                            return;
-                          }
-                          Navigator.of(
-                            ctx,
-                          ).pop((value: check.value, isQr: check.isQrPayload));
-                        },
-                        icon: const Icon(Icons.search_rounded, size: 18),
-                        label: const Text('查詢資格'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+      builder: (_) => const _ManualWorkerCodeSheet(),
     );
 
-    ctrl.dispose();
     if (!mounted) return;
+    // Ensure keyboard focus is cleanly released before navigating or resuming camera
+    FocusManager.instance.primaryFocus?.unfocus();
 
     if (submitted != null) {
       await Get.to<bool>(
@@ -286,6 +181,7 @@ class _QrScannerViewState extends State<QrScannerView>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: const Text('掃描人員 QR Code'),
         actions: [
@@ -560,6 +456,163 @@ class _QrScannerViewState extends State<QrScannerView>
               label: const Text('改用手動輸入人員編號'),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Dedicated StatefulWidget for manual worker code entry so its
+/// [TextEditingController] and [FocusNode] are disposed ONLY in [State.dispose]
+/// after the bottom-sheet exit and keyboard dismiss animations finish.
+class _ManualWorkerCodeSheet extends StatefulWidget {
+  const _ManualWorkerCodeSheet();
+
+  @override
+  State<_ManualWorkerCodeSheet> createState() => _ManualWorkerCodeSheetState();
+}
+
+class _ManualWorkerCodeSheetState extends State<_ManualWorkerCodeSheet> {
+  final TextEditingController _ctrl = TextEditingController();
+  final FocusNode _focusNode = FocusNode();
+  String? _inlineError;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _dismissKeyboard() {
+    _focusNode.unfocus();
+  }
+
+  void _submit() {
+    final check = SafeSiteQrParser.validateManualInput(_ctrl.text);
+    if (!check.isValid) {
+      setState(() => _inlineError = check.error);
+      return;
+    }
+    _focusNode.unfocus();
+    Navigator.of(context).pop((value: check.value, isQr: check.isQrPayload));
+  }
+
+  void _close() {
+    _focusNode.unfocus();
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _dismissKeyboard,
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(16, 16, 16, bottomInset + 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.keyboard_alt_outlined,
+                    color: AppColors.primary,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      '手動輸入人員編號查詢',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  if (bottomInset > 0)
+                    IconButton(
+                      key: const Key('manual_sheet_hide_keyboard_btn'),
+                      tooltip: '收回鍵盤',
+                      icon: const Icon(
+                        Icons.keyboard_hide_rounded,
+                        size: 20,
+                        color: AppColors.textSecondary,
+                      ),
+                      onPressed: _dismissKeyboard,
+                    ),
+                  IconButton(
+                    tooltip: '關閉',
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    onPressed: _close,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                '請輸入人員編號（如 DEMO-W-075）或 SafeSite QR 代碼（如 SAFESITE:v1:DEMO:...），系統將由後端即時查詢資格狀態。',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.textSecondary,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('manual_worker_code_field'),
+                controller: _ctrl,
+                focusNode: _focusNode,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                onTapOutside: (_) => _dismissKeyboard(),
+                decoration: InputDecoration(
+                  labelText: '人員編號或 SafeSite 識別碼',
+                  hintText: 'DEMO-W-075',
+                  errorText: _inlineError,
+                  isDense: true,
+                  suffixIcon: _ctrl.text.isNotEmpty
+                      ? IconButton(
+                          tooltip: '清除輸入',
+                          icon: const Icon(Icons.clear_rounded, size: 18),
+                          onPressed: () {
+                            setState(() {
+                              _ctrl.clear();
+                              _inlineError = null;
+                            });
+                          },
+                        )
+                      : null,
+                ),
+                onChanged: (_) {
+                  if (_inlineError != null) {
+                    setState(() => _inlineError = null);
+                  } else {
+                    setState(() {});
+                  }
+                },
+                onSubmitted: (_) => _submit(),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(onPressed: _close, child: const Text('取消')),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    key: const Key('manual_worker_code_submit_btn'),
+                    onPressed: _submit,
+                    icon: const Icon(Icons.search_rounded, size: 18),
+                    label: const Text('查詢資格'),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

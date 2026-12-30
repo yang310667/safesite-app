@@ -27,6 +27,9 @@ class WorkerHealthStatus {
   final bool llmConfigured;
   final int regulationsCount;
   final int verifiedRequirementsCount;
+  final int professionalKnowledgeCount;
+  final int professionalKnowledgeVerifiedCount;
+  final bool knowledgeBaseSeparated;
   final String? timestamp;
 
   const WorkerHealthStatus({
@@ -36,6 +39,9 @@ class WorkerHealthStatus {
     required this.llmConfigured,
     required this.regulationsCount,
     required this.verifiedRequirementsCount,
+    this.professionalKnowledgeCount = 0,
+    this.professionalKnowledgeVerifiedCount = 0,
+    this.knowledgeBaseSeparated = false,
     this.timestamp,
   });
 
@@ -48,7 +54,150 @@ class WorkerHealthStatus {
       regulationsCount: (json['regulationsCount'] as num?)?.toInt() ?? 0,
       verifiedRequirementsCount:
           (json['verifiedRequirementsCount'] as num?)?.toInt() ?? 0,
+      professionalKnowledgeCount:
+          (json['professionalKnowledgeCount'] as num?)?.toInt() ?? 0,
+      professionalKnowledgeVerifiedCount:
+          (json['professionalKnowledgeVerifiedCount'] as num?)?.toInt() ?? 0,
+      knowledgeBaseSeparated: json['knowledgeBaseSeparated'] == true,
       timestamp: json['timestamp']?.toString(),
+    );
+  }
+}
+
+class ProfessionalKnowledgeEntry {
+  final String id;
+  final String category;
+  final String zhName;
+  final String enName;
+  final List<String> abbreviations;
+  final List<String> synonyms;
+  final String definition;
+  final String siteApplication;
+  final List<String> managementKeyPoints;
+  final String referenceSource;
+  final String referenceVersion;
+  final String referenceUrl;
+  final String dataType;
+  final String dataTypeLabel;
+  final String reviewStatus;
+  final String reviewStatusLabel;
+  final String sourceCheckStatus;
+  final String sourceCheckNote;
+  final String relatedLawNote;
+  final String? reviewedBy;
+  final String? reviewedAt;
+
+  const ProfessionalKnowledgeEntry({
+    required this.id,
+    required this.category,
+    required this.zhName,
+    required this.enName,
+    required this.abbreviations,
+    required this.synonyms,
+    required this.definition,
+    required this.siteApplication,
+    required this.managementKeyPoints,
+    required this.referenceSource,
+    required this.referenceVersion,
+    required this.referenceUrl,
+    required this.dataType,
+    required this.dataTypeLabel,
+    required this.reviewStatus,
+    required this.reviewStatusLabel,
+    required this.sourceCheckStatus,
+    required this.sourceCheckNote,
+    required this.relatedLawNote,
+    this.reviewedBy,
+    this.reviewedAt,
+  });
+
+  bool get isHumanVerified => reviewStatus == 'HUMAN_VERIFIED';
+
+  factory ProfessionalKnowledgeEntry.fromJson(Map<String, dynamic> json) {
+    List<String> strList(dynamic raw) {
+      if (raw is! List) return const [];
+      return raw
+          .map((e) => e?.toString() ?? '')
+          .where((s) => s.trim().isNotEmpty)
+          .toList();
+    }
+
+    return ProfessionalKnowledgeEntry(
+      id: json['id']?.toString() ?? '',
+      category: json['category']?.toString() ?? '',
+      zhName: json['zhName']?.toString() ?? '',
+      enName: json['enName']?.toString() ?? '',
+      abbreviations: strList(json['abbreviations']),
+      synonyms: strList(json['synonyms']),
+      definition: json['definition']?.toString() ?? '',
+      siteApplication: json['siteApplication']?.toString() ?? '',
+      managementKeyPoints: strList(json['managementKeyPoints']),
+      referenceSource: json['referenceSource']?.toString() ?? '',
+      referenceVersion: json['referenceVersion']?.toString() ?? '',
+      referenceUrl: json['referenceUrl']?.toString() ?? '',
+      dataType: json['dataType']?.toString() ?? 'PROFESSIONAL_TERMINOLOGY',
+      dataTypeLabel: json['dataTypeLabel']?.toString() ?? '專業術語',
+      reviewStatus: json['reviewStatus']?.toString() ?? 'PENDING_HUMAN_REVIEW',
+      reviewStatusLabel: json['reviewStatusLabel']?.toString() ?? '來源已核對・待人工審核',
+      sourceCheckStatus:
+          json['sourceCheckStatus']?.toString() ?? 'SOURCE_CHECKED',
+      sourceCheckNote: json['sourceCheckNote']?.toString() ?? '',
+      relatedLawNote: json['relatedLawNote']?.toString() ?? '',
+      reviewedBy: json['reviewedBy']?.toString(),
+      reviewedAt: json['reviewedAt']?.toString(),
+    );
+  }
+}
+
+class ProfessionalKnowledgeListResponse {
+  final int total;
+  final List<String> categories;
+  final String governanceNotice;
+  final int pendingHumanReviewCount;
+  final int humanVerifiedCount;
+  final List<ProfessionalKnowledgeEntry> items;
+
+  const ProfessionalKnowledgeListResponse({
+    required this.total,
+    required this.categories,
+    required this.governanceNotice,
+    required this.pendingHumanReviewCount,
+    required this.humanVerifiedCount,
+    required this.items,
+  });
+
+  factory ProfessionalKnowledgeListResponse.fromJson(
+    Map<String, dynamic> json,
+  ) {
+    final rawItems = json['items'];
+    final items = rawItems is List
+        ? rawItems
+              .whereType<Map>()
+              .map(
+                (e) => ProfessionalKnowledgeEntry.fromJson(
+                  Map<String, dynamic>.from(e),
+                ),
+              )
+              .toList()
+        : const <ProfessionalKnowledgeEntry>[];
+    final rawCats = json['categories'];
+    final categories = rawCats is List
+        ? rawCats.map((e) => e.toString()).where((s) => s.isNotEmpty).toList()
+        : const <String>[];
+    final summary = json['reviewSummary'] is Map
+        ? Map<String, dynamic>.from(json['reviewSummary'] as Map)
+        : const <String, dynamic>{};
+
+    return ProfessionalKnowledgeListResponse(
+      total: (json['total'] as num?)?.toInt() ?? items.length,
+      categories: categories,
+      governanceNotice:
+          json['governanceNotice']?.toString() ??
+          '本知識庫與國家法規知識庫獨立管理，內容屬工安專業術語與管理方法參考，非國家強制法條。',
+      pendingHumanReviewCount:
+          (summary['PENDING_HUMAN_REVIEW'] as num?)?.toInt() ?? 0,
+      humanVerifiedCount: (summary['HUMAN_VERIFIED'] as num?)?.toInt() ?? 0,
+      items: items,
     );
   }
 }
@@ -364,8 +513,13 @@ class RegulationQueryResponse {
   final String answerMode;
   final String llmStatus;
   final String directMatchStatus;
+  final String knowledgeSourceType;
+  final String knowledgeSourceLabel;
+  final String legalVsAdvisoryNotice;
+  final String? ownerStandardStatus;
   final QaIntentAnalysis? intentAnalysis;
   final NoDirectRuleGuidance? noDirectRuleGuidance;
+  final List<ProfessionalKnowledgeEntry> professionalKnowledgeEntries;
   final List<KeyRequirementItem> keyRequirements;
   final List<String> applicableConditions;
   final List<String> exceptions;
@@ -390,8 +544,13 @@ class RegulationQueryResponse {
     required this.answerMode,
     required this.llmStatus,
     this.directMatchStatus = 'DIRECT_MATCH',
+    this.knowledgeSourceType = 'STATUTORY_LAW',
+    this.knowledgeSourceLabel = '國家法規知識庫（法定強制義務）',
+    this.legalVsAdvisoryNotice = '',
+    this.ownerStandardStatus,
     this.intentAnalysis,
     this.noDirectRuleGuidance,
+    this.professionalKnowledgeEntries = const [],
     required this.keyRequirements,
     required this.applicableConditions,
     required this.exceptions,
@@ -413,6 +572,10 @@ class RegulationQueryResponse {
 
   bool get isNoDirectRule =>
       directMatchStatus == 'NO_DIRECT_RULE' || noDirectRuleGuidance != null;
+
+  bool get isProfessionalKb => knowledgeSourceType == 'PROFESSIONAL_KB';
+
+  bool get isOwnerStandard => knowledgeSourceType == 'OWNER_STANDARD';
 
   factory RegulationQueryResponse.fromJson(Map<String, dynamic> json) {
     List<String> parseStringList(dynamic raw) {
@@ -443,6 +606,13 @@ class RegulationQueryResponse {
 
     final rawIntent = json['intentAnalysis'];
     final rawGuidance = json['noDirectRuleGuidance'];
+    final sourceType =
+        json['knowledgeSourceType']?.toString() ?? 'STATUTORY_LAW';
+    final defaultSourceLabel = sourceType == 'PROFESSIONAL_KB'
+        ? '工安專業知識庫（專業術語與管理方法・非國家法規）'
+        : sourceType == 'OWNER_STANDARD'
+        ? '已授權業主規範庫（須經授權存取）'
+        : '國家法規知識庫（法定強制義務）';
 
     return RegulationQueryResponse(
       status: json['status']?.toString() ?? 'unknown',
@@ -451,6 +621,11 @@ class RegulationQueryResponse {
       llmStatus: json['llmStatus']?.toString() ?? '',
       directMatchStatus:
           json['directMatchStatus']?.toString() ?? 'DIRECT_MATCH',
+      knowledgeSourceType: sourceType,
+      knowledgeSourceLabel:
+          json['knowledgeSourceLabel']?.toString() ?? defaultSourceLabel,
+      legalVsAdvisoryNotice: json['legalVsAdvisoryNotice']?.toString() ?? '',
+      ownerStandardStatus: json['ownerStandardStatus']?.toString(),
       intentAnalysis: rawIntent is Map
           ? QaIntentAnalysis.fromJson(Map<String, dynamic>.from(rawIntent))
           : null,
@@ -459,6 +634,10 @@ class RegulationQueryResponse {
               Map<String, dynamic>.from(rawGuidance),
             )
           : null,
+      professionalKnowledgeEntries: parseObjectList(
+        json['professionalKnowledgeEntries'],
+        ProfessionalKnowledgeEntry.fromJson,
+      ),
       keyRequirements: parseObjectList(
         json['keyRequirements'],
         KeyRequirementItem.fromJson,

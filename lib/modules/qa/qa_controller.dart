@@ -46,8 +46,11 @@ class QaController extends GetxController {
   static const List<QuickQuestionPreset> quickQuestions = [
     QuickQuestionPreset(label: '安全母索立柱間距規定', query: '安全母索的立柱間隔多少至少一支？'),
     QuickQuestionPreset(label: '高處作業安全帶高度規定', query: '高處作業幾公尺以上需要使用安全帶？'),
-    QuickQuestionPreset(label: '鷹架工作臺寬度規定', query: '鷹架工作臺需要多寬？'),
-    QuickQuestionPreset(label: '護欄高度與規格限制', query: '護欄有什麼規格限制？'),
+    QuickQuestionPreset(label: '什麼是 JSA 工作安全分析', query: '什麼是 JSA？工地要怎麼執行？'),
+    QuickQuestionPreset(
+      label: '半導體 Hook-up 安全重點',
+      query: '半導體建廠 Hook-up 二次配作業有哪些安全管理重點？',
+    ),
     QuickQuestionPreset(label: '吊鉤防滑舌片規定', query: '吊掛作業吊鉤防滑舌片有什麼法規規定？'),
     QuickQuestionPreset(
       label: '2027 危險作業事前通報',
