@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/config/app_config.dart';
 import '../../core/network/api_client.dart';
+import '../../core/storage/auth_session_controller.dart';
 import '../../core/storage/demo_auth_session.dart';
 import '../../core/storage/photo_image_processor.dart';
 import '../../data/models/photo_record_model.dart';
@@ -167,7 +168,24 @@ class PhotosController extends GetxController {
         activeCloudUser.value = _repository.cloudUploadGateway.activeUserId;
       });
     }
+    if (Get.isRegistered<AuthSessionController>()) {
+      Get.find<AuthSessionController>().registerRegionalHooks(
+        onClearPreviousRegion: clearRegionalData,
+        onLoadNewRegion: (_) => loadAllData(),
+      );
+    }
     loadAllData();
+  }
+
+  void clearRegionalData() {
+    records.clear();
+    comparisons.clear();
+    uploadProgress.clear();
+    selectedZone.value = '';
+    selectedContractor.value = '';
+    selectedCategory.value = null;
+    selectedDate.value = null;
+    searchQuery.value = '';
   }
 
   Future<void> loadAllData() async {

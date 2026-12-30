@@ -289,11 +289,83 @@ class RegulationAttachment {
   }
 }
 
+class QaIntentAnalysis {
+  final String workType;
+  final String topic;
+  final String? targetObject;
+  final String queryPurpose;
+  final bool numericRequired;
+  final String? numericDimension;
+  final List<String> expectedUnits;
+  final List<String> applicableConditions;
+
+  const QaIntentAnalysis({
+    required this.workType,
+    required this.topic,
+    this.targetObject,
+    required this.queryPurpose,
+    required this.numericRequired,
+    this.numericDimension,
+    required this.expectedUnits,
+    required this.applicableConditions,
+  });
+
+  factory QaIntentAnalysis.fromJson(Map<String, dynamic> json) {
+    List<String> strList(dynamic raw) {
+      if (raw is! List) return const [];
+      return raw
+          .map((e) => e?.toString() ?? '')
+          .where((s) => s.trim().isNotEmpty)
+          .toList();
+    }
+
+    return QaIntentAnalysis(
+      workType: json['workType']?.toString() ?? '',
+      topic: json['topic']?.toString() ?? '',
+      targetObject: json['targetObject']?.toString(),
+      queryPurpose: json['queryPurpose']?.toString() ?? '',
+      numericRequired: json['numericRequired'] == true,
+      numericDimension: json['numericDimension']?.toString(),
+      expectedUnits: strList(json['expectedUnits']),
+      applicableConditions: strList(json['applicableConditions']),
+    );
+  }
+}
+
+class NoDirectRuleGuidance {
+  final String missingDetail;
+  final String relatedRegulationNote;
+  final String ownerSpecNote;
+  final String generalSafetyAdvice;
+  final String clarificationPrompt;
+
+  const NoDirectRuleGuidance({
+    required this.missingDetail,
+    required this.relatedRegulationNote,
+    required this.ownerSpecNote,
+    required this.generalSafetyAdvice,
+    required this.clarificationPrompt,
+  });
+
+  factory NoDirectRuleGuidance.fromJson(Map<String, dynamic> json) {
+    return NoDirectRuleGuidance(
+      missingDetail: json['missingDetail']?.toString() ?? '',
+      relatedRegulationNote: json['relatedRegulationNote']?.toString() ?? '',
+      ownerSpecNote: json['ownerSpecNote']?.toString() ?? '',
+      generalSafetyAdvice: json['generalSafetyAdvice']?.toString() ?? '',
+      clarificationPrompt: json['clarificationPrompt']?.toString() ?? '',
+    );
+  }
+}
+
 class RegulationQueryResponse {
   final String status;
   final String answer;
   final String answerMode;
   final String llmStatus;
+  final String directMatchStatus;
+  final QaIntentAnalysis? intentAnalysis;
+  final NoDirectRuleGuidance? noDirectRuleGuidance;
   final List<KeyRequirementItem> keyRequirements;
   final List<String> applicableConditions;
   final List<String> exceptions;
@@ -317,6 +389,9 @@ class RegulationQueryResponse {
     required this.answer,
     required this.answerMode,
     required this.llmStatus,
+    this.directMatchStatus = 'DIRECT_MATCH',
+    this.intentAnalysis,
+    this.noDirectRuleGuidance,
     required this.keyRequirements,
     required this.applicableConditions,
     required this.exceptions,
@@ -335,6 +410,9 @@ class RegulationQueryResponse {
     this.responseTime,
     required this.disclaimer,
   });
+
+  bool get isNoDirectRule =>
+      directMatchStatus == 'NO_DIRECT_RULE' || noDirectRuleGuidance != null;
 
   factory RegulationQueryResponse.fromJson(Map<String, dynamic> json) {
     List<String> parseStringList(dynamic raw) {
@@ -363,11 +441,24 @@ class RegulationQueryResponse {
           .toList();
     }
 
+    final rawIntent = json['intentAnalysis'];
+    final rawGuidance = json['noDirectRuleGuidance'];
+
     return RegulationQueryResponse(
       status: json['status']?.toString() ?? 'unknown',
       answer: json['answer']?.toString() ?? '',
       answerMode: json['answerMode']?.toString() ?? '',
       llmStatus: json['llmStatus']?.toString() ?? '',
+      directMatchStatus:
+          json['directMatchStatus']?.toString() ?? 'DIRECT_MATCH',
+      intentAnalysis: rawIntent is Map
+          ? QaIntentAnalysis.fromJson(Map<String, dynamic>.from(rawIntent))
+          : null,
+      noDirectRuleGuidance: rawGuidance is Map
+          ? NoDirectRuleGuidance.fromJson(
+              Map<String, dynamic>.from(rawGuidance),
+            )
+          : null,
       keyRequirements: parseObjectList(
         json['keyRequirements'],
         KeyRequirementItem.fromJson,

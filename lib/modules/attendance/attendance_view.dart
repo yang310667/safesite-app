@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/storage/demo_auth_session.dart';
+import '../../core/widgets/active_region_chip.dart';
 import '../../core/widgets/demo_auth_sheet.dart';
 import '../../core/widgets/demo_banner.dart';
 import '../../core/widgets/empty_state_view.dart';
@@ -24,6 +25,7 @@ class AttendanceView extends GetView<AttendanceController> {
         appBar: AppBar(
           title: const Text('人員進場管理'),
           actions: [
+            const Center(child: ActiveRegionChip()),
             IconButton(
               tooltip: '掃描 QR 查核',
               icon: const Icon(Icons.qr_code_scanner_rounded),

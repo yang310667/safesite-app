@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
+import 'package:get/get.dart' hide Response;
 import '../../data/models/contractor_model.dart';
 import '../../data/models/worker_attendance_model.dart';
+import '../storage/auth_session_controller.dart';
 import '../storage/demo_auth_session.dart';
 import 'api_client.dart';
 
@@ -17,8 +19,36 @@ class ContractorWorkerApiService {
 
   ContractorWorkerApiService(this._apiClient, this._authSession);
 
+  String get _activeRegionId {
+    if (Get.isRegistered<AuthSessionController>()) {
+      final auth = Get.find<AuthSessionController>();
+      if (auth.isLoggedIn) return auth.activeRegionId;
+    }
+    return 'NORTH';
+  }
+
+  String get _activeBearerToken {
+    if (Get.isRegistered<AuthSessionController>()) {
+      final auth = Get.find<AuthSessionController>();
+      if (auth.isLoggedIn && auth.token.isNotEmpty) {
+        return auth.token;
+      }
+    }
+    return _authSession.token;
+  }
+
+  Map<String, String> _readHeaders() {
+    final token = _activeBearerToken;
+    return {
+      if (token.isNotEmpty) 'Authorization': 'Bearer $token',
+      'X-SafeSite-Client': 'safesite-mobile-flutter',
+    };
+  }
+
   Map<String, String> _writeHeaders({required String idempotencyKey}) {
-    final token = _authSession.token;
+    final token = _authSession.token.isNotEmpty
+        ? _authSession.token
+        : _activeBearerToken;
     return {
       if (token.isNotEmpty) 'Authorization': 'Bearer $token',
       'X-SafeSite-User': _authSession.userId,
@@ -39,10 +69,12 @@ class ContractorWorkerApiService {
         queryParameters: {
           'page': page,
           'pageSize': pageSize,
+          'regionId': _activeRegionId,
           if (zoneId != null && zoneId.trim().isNotEmpty)
             'zoneId': zoneId.trim(),
           if (q != null && q.trim().isNotEmpty) 'q': q.trim(),
         },
+        options: Options(headers: _readHeaders()),
       );
       final data = _validateOk(response);
       final rawZones = data['zones'] as List? ?? const [];
@@ -76,6 +108,8 @@ class ContractorWorkerApiService {
     try {
       final response = await _apiClient.dio.get<dynamic>(
         '/api/contractors/${Uri.encodeComponent(id)}',
+        queryParameters: {'regionId': _activeRegionId},
+        options: Options(headers: _readHeaders()),
       );
       final data = _validateOk(response);
       final raw = data['contractor'];
@@ -96,7 +130,12 @@ class ContractorWorkerApiService {
     try {
       final response = await _apiClient.dio.get<dynamic>(
         '/api/contractors/${Uri.encodeComponent(contractorId)}/workers',
-        queryParameters: {'page': page, 'pageSize': pageSize},
+        queryParameters: {
+          'page': page,
+          'pageSize': pageSize,
+          'regionId': _activeRegionId,
+        },
+        options: Options(headers: _readHeaders()),
       );
       final data = _validateOk(response);
       final rawWorkers = data['workers'] as List? ?? const [];
@@ -135,6 +174,7 @@ class ContractorWorkerApiService {
         queryParameters: {
           'page': page,
           'pageSize': pageSize,
+          'regionId': _activeRegionId,
           if (contractorId != null && contractorId.trim().isNotEmpty)
             'contractorId': contractorId.trim(),
           if (zoneId != null && zoneId.trim().isNotEmpty)
@@ -146,6 +186,7 @@ class ContractorWorkerApiService {
               qualificationStatus.trim().isNotEmpty)
             'qualificationStatus': qualificationStatus.trim(),
         },
+        options: Options(headers: _readHeaders()),
       );
       final data = _validateOk(response);
       final rawZones = data['zones'] as List? ?? const [];
@@ -182,6 +223,8 @@ class ContractorWorkerApiService {
     try {
       final response = await _apiClient.dio.get<dynamic>(
         '/api/workers/${Uri.encodeComponent(workerId)}',
+        queryParameters: {'regionId': _activeRegionId},
+        options: Options(headers: _readHeaders()),
       );
       final data = _validateOk(response);
       return WorkerDetailModel.fromJson(data);
@@ -198,12 +241,14 @@ class ContractorWorkerApiService {
     try {
       final response = await _apiClient.dio.post<dynamic>(
         '/api/workers/resolve-qr',
+        queryParameters: {'regionId': _activeRegionId},
         data: {
           if (qrPayload != null && qrPayload.trim().isNotEmpty)
             'qrPayload': qrPayload.trim(),
           if (manualCode != null && manualCode.trim().isNotEmpty)
             'manualCode': manualCode.trim(),
         },
+        options: Options(headers: _readHeaders()),
       );
       final data = _validateOk(response);
       return QrResolveResponseModel.fromJson(data);
@@ -217,6 +262,8 @@ class ContractorWorkerApiService {
     try {
       final response = await _apiClient.dio.get<dynamic>(
         '/api/attendance/summary',
+        queryParameters: {'regionId': _activeRegionId},
+        options: Options(headers: _readHeaders()),
       );
       final data = _validateOk(response);
       final sumRaw = data['summary'];
@@ -252,6 +299,7 @@ class ContractorWorkerApiService {
     try {
       final response = await _apiClient.dio.post<dynamic>(
         '/api/attendance/check-in',
+        queryParameters: {'regionId': _activeRegionId},
         data: {
           'workerId': workerId,
           'zoneId': zoneId,
@@ -288,6 +336,7 @@ class ContractorWorkerApiService {
     try {
       final response = await _apiClient.dio.post<dynamic>(
         '/api/attendance/check-out',
+        queryParameters: {'regionId': _activeRegionId},
         data: {
           'workerId': workerId,
           if (attendanceId != null && attendanceId.isNotEmpty)

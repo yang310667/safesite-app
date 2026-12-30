@@ -74,7 +74,7 @@ class _ContractorDetailViewState extends State<ContractorDetailView> {
       Get.find<PhotosController>().applyContractorFilter(companyName);
     }
     if (Get.isRegistered<MainShellController>()) {
-      Get.find<MainShellController>().selectTab(1);
+      Get.find<MainShellController>().selectTab(MainShellController.tabPhotos);
     }
     Get.back();
   }

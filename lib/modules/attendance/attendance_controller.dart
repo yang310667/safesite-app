@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:get/get.dart';
 import '../../core/network/api_client.dart';
+import '../../core/storage/auth_session_controller.dart';
 import '../../core/storage/demo_auth_session.dart';
 import '../../data/models/contractor_model.dart';
 import '../../data/models/worker_attendance_model.dart';
@@ -60,7 +61,34 @@ class AttendanceController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    refreshAll();
+    if (Get.isRegistered<AuthSessionController>()) {
+      final auth = Get.find<AuthSessionController>();
+      auth.registerRegionalHooks(
+        onClearPreviousRegion: clearRegionalData,
+        onLoadNewRegion: (_) => refreshAll(),
+      );
+      if (auth.isLoggedIn) {
+        refreshAll();
+      }
+    } else {
+      refreshAll();
+    }
+  }
+
+  void clearRegionalData() {
+    summary.value = null;
+    workers.clear();
+    zones.clear();
+    contractorOptions.clear();
+    searchQuery.value = '';
+    selectedContractorId.value = '';
+    selectedZoneId.value = '';
+    selectedAttendanceStatus.value = '';
+    onlyPendingQualification.value = false;
+    errorMessage.value = '';
+    totalWorkersMatched.value = 0;
+    currentPage.value = 1;
+    totalPages.value = 1;
   }
 
   @override

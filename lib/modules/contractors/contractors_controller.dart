@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:get/get.dart';
 import '../../core/network/api_client.dart';
+import '../../core/storage/auth_session_controller.dart';
 import '../../data/models/contractor_model.dart';
 import '../../data/repositories/contractor_repository.dart';
 
@@ -33,7 +34,29 @@ class ContractorsController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    loadContractors(reset: true);
+    if (Get.isRegistered<AuthSessionController>()) {
+      final auth = Get.find<AuthSessionController>();
+      auth.registerRegionalHooks(
+        onClearPreviousRegion: clearRegionalData,
+        onLoadNewRegion: (_) => loadContractors(reset: true),
+      );
+      if (auth.isLoggedIn) {
+        loadContractors(reset: true);
+      }
+    } else {
+      loadContractors(reset: true);
+    }
+  }
+
+  void clearRegionalData() {
+    contractors.clear();
+    zones.clear();
+    searchQuery.value = '';
+    selectedZoneId.value = '';
+    errorMessage.value = '';
+    totalCount.value = 0;
+    currentPage.value = 1;
+    totalPages.value = 1;
   }
 
   @override

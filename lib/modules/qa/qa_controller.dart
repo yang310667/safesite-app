@@ -44,20 +44,15 @@ class QaController extends GetxController {
   final RxBool isCheckingHealth = false.obs;
 
   static const List<QuickQuestionPreset> quickQuestions = [
+    QuickQuestionPreset(label: '安全母索立柱間距規定', query: '安全母索的立柱間隔多少至少一支？'),
     QuickQuestionPreset(label: '高處作業安全帶高度規定', query: '高處作業幾公尺以上需要使用安全帶？'),
     QuickQuestionPreset(label: '鷹架工作臺寬度規定', query: '鷹架工作臺需要多寬？'),
     QuickQuestionPreset(label: '護欄高度與規格限制', query: '護欄有什麼規格限制？'),
-    QuickQuestionPreset(label: '承攬商進場前危害告知', query: '承攬商進場前需要進行哪些危害告知？'),
+    QuickQuestionPreset(label: '吊鉤防滑舌片規定', query: '吊掛作業吊鉤防滑舌片有什麼法規規定？'),
     QuickQuestionPreset(
       label: '2027 危險作業事前通報',
       query: '2027 有哪些高風險作業需要事前通報？',
       mode: RegulationQueryMode.upcoming,
-    ),
-    QuickQuestionPreset(
-      label: '2027 職安新制重點項目',
-      query: '2027 元旦開始有哪些工安新規定？',
-      mode: RegulationQueryMode.asOfDate,
-      asOfDate: '2027-01-01',
     ),
   ];
 
@@ -68,8 +63,31 @@ class QaController extends GetxController {
   }
 
   Future<void> _loadInitialState() async {
+    // Load history into recentHistory ONLY; never auto-fill input or answer.
     recentHistory.assignAll(await _repository.loadHistory());
     await checkBackendHealth();
+  }
+
+  /// Day 7: Called whenever the user enters QA fresh from Home or another tab.
+  /// Clears previous input, answer, and error state while keeping recentHistory intact.
+  void resetForFreshEntry() {
+    queryFocusNode.unfocus();
+    queryTextController.clear();
+    response.value = null;
+    errorMessage.value = null;
+    activeQuery.value = '';
+    queryMode.value = RegulationQueryMode.current;
+    asOfDate.value = '';
+    highlightFilterMode.value = HighlightFilterMode.all;
+    if (scrollController.hasClients) {
+      scrollController.jumpTo(0);
+    }
+  }
+
+  /// Day 7: Explicit user-triggered "重新查詢" action to clear the screen and start fresh.
+  void startNewQuery() {
+    resetForFreshEntry();
+    queryFocusNode.requestFocus();
   }
 
   Future<void> checkBackendHealth() async {

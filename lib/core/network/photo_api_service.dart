@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
+import 'package:get/get.dart' hide FormData, MultipartFile, Response;
 import 'package:path/path.dart' as p;
 import '../config/app_config.dart';
+import '../storage/auth_session_controller.dart';
 import '../../data/models/photo_record_model.dart';
 import 'api_client.dart';
 
@@ -30,6 +32,14 @@ class PhotoApiService {
 
   PhotoApiService(this._apiClient);
 
+  String get _activeRegionId {
+    if (Get.isRegistered<AuthSessionController>()) {
+      final auth = Get.find<AuthSessionController>();
+      if (auth.isLoggedIn) return auth.activeRegionId;
+    }
+    return 'NORTH';
+  }
+
   Map<String, String> _authHeaders(String authToken, String userId) => {
     'Authorization': 'Bearer ${authToken.trim()}',
     'X-SafeSite-User': userId.trim().isEmpty ? 'demo-inspector' : userId.trim(),
@@ -44,6 +54,7 @@ class PhotoApiService {
     try {
       final response = await _apiClient.dio.post<dynamic>(
         '/api/photos',
+        queryParameters: {'regionId': _activeRegionId},
         data: {
           'id': record.id,
           'photoCode': record.photoCode,

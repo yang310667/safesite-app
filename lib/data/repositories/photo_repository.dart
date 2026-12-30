@@ -1,4 +1,6 @@
 import 'dart:typed_data';
+import 'package:get/get.dart';
+import '../../core/storage/auth_session_controller.dart';
 import '../../core/storage/local_storage_service.dart';
 import '../../core/storage/photo_file_storage_service.dart';
 import '../../core/storage/r2_upload_gateway.dart';
@@ -31,6 +33,22 @@ class LocalPhotoRepository implements PhotoRepository {
   static const String _storageKey = 'safesite_photo_records_v2';
   static const String _comparisonsKey = 'safesite_photo_comparisons_v1';
 
+  String get _activeRegionId {
+    if (Get.isRegistered<AuthSessionController>()) {
+      final auth = Get.find<AuthSessionController>();
+      if (auth.isLoggedIn) return auth.activeRegionId.toUpperCase();
+    }
+    return 'NORTH';
+  }
+
+  String get _regionalRecordsKey => _activeRegionId == 'NORTH'
+      ? _storageKey
+      : '${_storageKey}_$_activeRegionId';
+
+  String get _regionalComparisonsKey => _activeRegionId == 'NORTH'
+      ? _comparisonsKey
+      : '${_comparisonsKey}_$_activeRegionId';
+
   final KeyValueStorage _storage;
   final PhotoFileStorageService _fileStorage;
   @override
@@ -49,6 +67,12 @@ class LocalPhotoRepository implements PhotoRepository {
     'C區 機電管道間': 'ZONE-C',
     'D區 屋頂高架作業': 'ZONE-D',
     'E區 材料吊運區': 'ZONE-E',
+    'C1區 封測廠主體': 'ZONE-C1',
+    'C2區 廠務冰水機房': 'ZONE-C2',
+    'C3區 無塵室吊裝區': 'ZONE-C3',
+    'S1區 微影主廠房': 'ZONE-S1',
+    'S2區 超純水系統區': 'ZONE-S2',
+    'S3區 外牆施工架區': 'ZONE-S3',
   };
 
   static const List<String> defaultWorkZones = [
@@ -81,10 +105,11 @@ class LocalPhotoRepository implements PhotoRepository {
 
   @override
   Future<List<PhotoRecord>> loadAll() async {
-    final raw = await _storage.getString(_storageKey);
+    final key = _regionalRecordsKey;
+    final raw = await _storage.getString(key);
     if (raw == null || raw.trim().isEmpty) {
-      final seeded = _buildDemoSeedRecords();
-      await _storage.setString(_storageKey, PhotoRecord.encodeList(seeded));
+      final seeded = _buildRegionalDemoSeedRecords(_activeRegionId);
+      await _storage.setString(key, PhotoRecord.encodeList(seeded));
       return seeded;
     }
     try {
@@ -92,14 +117,15 @@ class LocalPhotoRepository implements PhotoRepository {
       records.sort((a, b) => b.capturedAt.compareTo(a.capturedAt));
       return records;
     } catch (_) {
-      final seeded = _buildDemoSeedRecords();
-      await _storage.setString(_storageKey, PhotoRecord.encodeList(seeded));
+      final seeded = _buildRegionalDemoSeedRecords(_activeRegionId);
+      await _storage.setString(key, PhotoRecord.encodeList(seeded));
       return seeded;
     }
   }
 
   @override
   Future<List<PhotoRecord>> saveRecord(PhotoRecord record) async {
+    final key = _regionalRecordsKey;
     final list = List<PhotoRecord>.from(await loadAll());
     final idx = list.indexWhere((e) => e.id == record.id);
     if (idx >= 0) {
@@ -108,12 +134,13 @@ class LocalPhotoRepository implements PhotoRepository {
       list.insert(0, record);
     }
     list.sort((a, b) => b.capturedAt.compareTo(a.capturedAt));
-    await _storage.setString(_storageKey, PhotoRecord.encodeList(list));
+    await _storage.setString(key, PhotoRecord.encodeList(list));
     return list;
   }
 
   @override
   Future<List<PhotoRecord>> deleteRecord(String id) async {
+    final key = _regionalRecordsKey;
     final list = List<PhotoRecord>.from(await loadAll());
     final targetIndex = list.indexWhere((e) => e.id == id);
     if (targetIndex >= 0) {
@@ -128,20 +155,18 @@ class LocalPhotoRepository implements PhotoRepository {
           }
         }
       }
-      await _storage.setString(_storageKey, PhotoRecord.encodeList(list));
+      await _storage.setString(key, PhotoRecord.encodeList(list));
     }
     return list;
   }
 
   @override
   Future<List<PhotoComparisonModel>> loadComparisons() async {
-    final raw = await _storage.getString(_comparisonsKey);
+    final key = _regionalComparisonsKey;
+    final raw = await _storage.getString(key);
     if (raw == null || raw.trim().isEmpty) {
-      final seeded = _buildDemoComparisons();
-      await _storage.setString(
-        _comparisonsKey,
-        PhotoComparisonModel.encodeList(seeded),
-      );
+      final seeded = _buildRegionalDemoComparisons(_activeRegionId);
+      await _storage.setString(key, PhotoComparisonModel.encodeList(seeded));
       return seeded;
     }
     try {
@@ -149,11 +174,8 @@ class LocalPhotoRepository implements PhotoRepository {
       list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       return list;
     } catch (_) {
-      final seeded = _buildDemoComparisons();
-      await _storage.setString(
-        _comparisonsKey,
-        PhotoComparisonModel.encodeList(seeded),
-      );
+      final seeded = _buildRegionalDemoComparisons(_activeRegionId);
+      await _storage.setString(key, PhotoComparisonModel.encodeList(seeded));
       return seeded;
     }
   }
@@ -162,6 +184,7 @@ class LocalPhotoRepository implements PhotoRepository {
   Future<List<PhotoComparisonModel>> saveComparison(
     PhotoComparisonModel item,
   ) async {
+    final key = _regionalComparisonsKey;
     final list = List<PhotoComparisonModel>.from(await loadComparisons());
     final idx = list.indexWhere((e) => e.id == item.id);
     if (idx >= 0) {
@@ -170,22 +193,288 @@ class LocalPhotoRepository implements PhotoRepository {
       list.insert(0, item);
     }
     list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    await _storage.setString(
-      _comparisonsKey,
-      PhotoComparisonModel.encodeList(list),
-    );
+    await _storage.setString(key, PhotoComparisonModel.encodeList(list));
     return list;
   }
 
   @override
   Future<List<PhotoComparisonModel>> deleteComparison(String id) async {
+    final key = _regionalComparisonsKey;
     final list = List<PhotoComparisonModel>.from(await loadComparisons())
       ..removeWhere((e) => e.id == id);
-    await _storage.setString(
-      _comparisonsKey,
-      PhotoComparisonModel.encodeList(list),
-    );
+    await _storage.setString(key, PhotoComparisonModel.encodeList(list));
     return list;
+  }
+
+  List<PhotoRecord> _buildRegionalDemoSeedRecords(String regionId) {
+    if (regionId == 'CENTRAL') {
+      final now = DateTime(2026, 12, 29, 10, 0);
+      return [
+        PhotoRecord(
+          id: 'demo-photo-c01',
+          photoCode: 'DEMO-C-PH-001',
+          title: 'C1區 封測廠鋼構吊裝警示圍籬不足（改善前）',
+          capturedAt: now.subtract(const Duration(days: 1, hours: 1)),
+          capturedTimeSource: CapturedTimeSource.demoSeed,
+          zoneId: 'ZONE-C1',
+          workZone: 'C1區 封測廠主體',
+          contractorId: 'CTR-C-01',
+          contractorName: '中部精機鋼構工程有限公司',
+          category: PhotoCategory.beforeImprovement,
+          workType: '吊掛作業',
+          relatedCaseId: 'RA-C-001',
+          notes: '【中區 Demo 模擬紀錄】吊裝半徑外側警戒圍籬缺口約 2 公尺，已請承攬商立即補設連桿與指揮手定位。',
+          assets: const [
+            PhotoAssetItem(
+              id: 'ast-demo-c01',
+              localPath: 'assets/demo_photos/demo_lifting_zone.png',
+              isAssetImage: true,
+              mimeType: 'image/png',
+              fileSize: 82000,
+              width: 960,
+              height: 640,
+            ),
+          ],
+          isDemo: true,
+          syncStatus: PhotoSyncStatus.synced,
+        ),
+        PhotoRecord(
+          id: 'demo-photo-c02',
+          photoCode: 'DEMO-C-PH-002',
+          title: 'C1區 封測廠鋼構吊裝警戒圍籬補設完成（改善後）',
+          capturedAt: now.subtract(const Duration(hours: 20)),
+          capturedTimeSource: CapturedTimeSource.demoSeed,
+          zoneId: 'ZONE-C1',
+          workZone: 'C1區 封測廠主體',
+          contractorId: 'CTR-C-01',
+          contractorName: '中部精機鋼構工程有限公司',
+          category: PhotoCategory.afterImprovement,
+          workType: '吊掛作業',
+          relatedCaseId: 'RA-C-001',
+          notes: '【中區 Demo 模擬紀錄】已完成吊裝警戒線封閉圍設與反光標誌張貼，待中區工安主管現場複查確認。',
+          assets: const [
+            PhotoAssetItem(
+              id: 'ast-demo-c02',
+              localPath: 'assets/demo_photos/demo_scaffold_after.png',
+              isAssetImage: true,
+              mimeType: 'image/png',
+              fileSize: 84000,
+              width: 960,
+              height: 640,
+            ),
+          ],
+          isDemo: true,
+          syncStatus: PhotoSyncStatus.synced,
+        ),
+        PhotoRecord(
+          id: 'demo-photo-c03',
+          photoCode: 'DEMO-C-PH-003',
+          title: 'C2區 廠務冰水機房配電盤漏電斷路器點檢正常',
+          capturedAt: now.subtract(const Duration(hours: 4)),
+          capturedTimeSource: CapturedTimeSource.demoSeed,
+          zoneId: 'ZONE-C2',
+          workZone: 'C2區 廠務冰水機房',
+          contractorId: 'CTR-C-02',
+          contractorName: '潭子廠務機電股份有限公司',
+          category: PhotoCategory.dailyInspection,
+          workType: '臨時用電',
+          relatedCaseId: 'RA-C-002',
+          notes: '【中區 Demo 模擬紀錄】分電盤門已上鎖、高感度高速型漏電斷路器測試按鈕動作正常，配線架高離地。',
+          assets: const [
+            PhotoAssetItem(
+              id: 'ast-demo-c03',
+              localPath: 'assets/demo_photos/demo_electrical_panel.png',
+              isAssetImage: true,
+              mimeType: 'image/png',
+              fileSize: 78000,
+              width: 960,
+              height: 640,
+            ),
+          ],
+          isDemo: true,
+          syncStatus: PhotoSyncStatus.synced,
+        ),
+        PhotoRecord(
+          id: 'demo-photo-c04',
+          photoCode: 'DEMO-C-PH-004',
+          title: 'C3區 樓板管道開口防護未鎖固缺失',
+          capturedAt: now,
+          capturedTimeSource: CapturedTimeSource.demoSeed,
+          zoneId: 'ZONE-C3',
+          workZone: 'C3區 無塵室吊裝區',
+          contractorId: 'CTR-C-03',
+          contractorName: '豐原基礎營造股份有限公司',
+          category: PhotoCategory.safetyDefect,
+          workType: '開口防護',
+          relatedCaseId: 'RA-C-003',
+          notes: '【中區 Demo 模擬紀錄】樓板預留孔蓋板未固定且周邊雜物堆放，已開立中區工安缺失改善單。',
+          assets: const [
+            PhotoAssetItem(
+              id: 'ast-demo-c04',
+              localPath: 'assets/demo_photos/demo_opening_guard.png',
+              isAssetImage: true,
+              mimeType: 'image/png',
+              fileSize: 80000,
+              width: 960,
+              height: 640,
+            ),
+          ],
+          isDemo: true,
+          syncStatus: PhotoSyncStatus.synced,
+        ),
+      ];
+    }
+
+    if (regionId == 'SOUTH') {
+      final now = DateTime(2026, 12, 29, 14, 0);
+      return [
+        PhotoRecord(
+          id: 'demo-photo-s01',
+          photoCode: 'DEMO-S-PH-001',
+          title: 'S2區 局限空間入口未設置氧氣測定看板（改善前）',
+          capturedAt: now.subtract(const Duration(days: 1, hours: 5)),
+          capturedTimeSource: CapturedTimeSource.demoSeed,
+          zoneId: 'ZONE-S2',
+          workZone: 'S2區 超純水系統區',
+          contractorId: 'CTR-S-02',
+          contractorName: '高雄超純水機電工程有限公司',
+          category: PhotoCategory.beforeImprovement,
+          workType: '局限空間',
+          relatedCaseId: 'RA-S-001',
+          notes: '【南區 Demo 模擬紀錄】超純水地下儲槽檢修前未張貼四用氣體量測數據與進入人員清冊，已暫停入槽作業。',
+          assets: const [
+            PhotoAssetItem(
+              id: 'ast-demo-s01',
+              localPath: 'assets/demo_photos/demo_confined_space.png',
+              isAssetImage: true,
+              mimeType: 'image/png',
+              fileSize: 81000,
+              width: 960,
+              height: 640,
+            ),
+          ],
+          isDemo: true,
+          syncStatus: PhotoSyncStatus.synced,
+        ),
+        PhotoRecord(
+          id: 'demo-photo-s02',
+          photoCode: 'DEMO-S-PH-002',
+          title: 'S2區 局限空間氣體測定看板與強制通風設備就位（改善後）',
+          capturedAt: now.subtract(const Duration(hours: 24)),
+          capturedTimeSource: CapturedTimeSource.demoSeed,
+          zoneId: 'ZONE-S2',
+          workZone: 'S2區 超純水系統區',
+          contractorId: 'CTR-S-02',
+          contractorName: '高雄超純水機電工程有限公司',
+          category: PhotoCategory.afterImprovement,
+          workType: '局限空間',
+          relatedCaseId: 'RA-S-001',
+          notes:
+              '【南區 Demo 模擬紀錄】已完成強制送風機運轉、氧氣濃度 20.9% 量測紀錄看板張貼及專任監護人員就位，待南區工安複查。',
+          assets: const [
+            PhotoAssetItem(
+              id: 'ast-demo-s02',
+              localPath: 'assets/demo_photos/demo_scaffold_after.png',
+              isAssetImage: true,
+              mimeType: 'image/png',
+              fileSize: 83000,
+              width: 960,
+              height: 640,
+            ),
+          ],
+          isDemo: true,
+          syncStatus: PhotoSyncStatus.synced,
+        ),
+        PhotoRecord(
+          id: 'demo-photo-s03',
+          photoCode: 'DEMO-S-PH-003',
+          title: 'S1區 微影主廠房 4F 施工架工作臺寬度與防墜網巡檢',
+          capturedAt: now.subtract(const Duration(hours: 4)),
+          capturedTimeSource: CapturedTimeSource.demoSeed,
+          zoneId: 'ZONE-S1',
+          workZone: 'S1區 微影主廠房',
+          contractorId: 'CTR-S-01',
+          contractorName: '南科先進廠房營造股份有限公司',
+          category: PhotoCategory.dailyInspection,
+          workType: '施工架巡檢',
+          relatedCaseId: 'RA-S-002',
+          notes: '【南區 Demo 模擬紀錄】確認施工架工作臺踏板滿鋪、縫隙小於 3 公分且防墜安全網張設完整。',
+          assets: const [
+            PhotoAssetItem(
+              id: 'ast-demo-s03',
+              localPath: 'assets/demo_photos/demo_scaffold_before.png',
+              isAssetImage: true,
+              mimeType: 'image/png',
+              fileSize: 85000,
+              width: 960,
+              height: 640,
+            ),
+          ],
+          isDemo: true,
+          syncStatus: PhotoSyncStatus.synced,
+        ),
+        PhotoRecord(
+          id: 'demo-photo-s04',
+          photoCode: 'DEMO-S-PH-004',
+          title: 'S3區 高空工作車吊籃作業安全帶勾掛與警戒管制',
+          capturedAt: now,
+          capturedTimeSource: CapturedTimeSource.demoSeed,
+          zoneId: 'ZONE-S3',
+          workZone: 'S3區 外牆施工架區',
+          contractorId: 'CTR-S-03',
+          contractorName: '永康高空吊裝安全工程行',
+          category: PhotoCategory.highRiskWork,
+          workType: '個人防護具',
+          relatedCaseId: 'RA-S-003',
+          notes: '【南區 Demo 模擬紀錄】外牆高空工作車作業人員確實配戴背負式安全帶並勾掛於吊籃專屬錨點。',
+          assets: const [
+            PhotoAssetItem(
+              id: 'ast-demo-s04',
+              localPath: 'assets/demo_photos/demo_ppe_check.png',
+              isAssetImage: true,
+              mimeType: 'image/png',
+              fileSize: 79000,
+              width: 960,
+              height: 640,
+            ),
+          ],
+          isDemo: true,
+          syncStatus: PhotoSyncStatus.synced,
+        ),
+      ];
+    }
+
+    return _buildDemoSeedRecords();
+  }
+
+  List<PhotoComparisonModel> _buildRegionalDemoComparisons(String regionId) {
+    if (regionId == 'CENTRAL') {
+      return [
+        PhotoComparisonModel(
+          id: 'demo-cmp-c01',
+          beforeRecordId: 'demo-photo-c01',
+          afterRecordId: 'demo-photo-c02',
+          relatedCaseId: 'RA-C-001',
+          description: '【中區 Demo 改善對照】C1區 封測廠鋼構吊裝警戒圍籬補強前後紀錄（不代表正式結案）。',
+          createdAt: DateTime(2026, 12, 28, 15, 0),
+          isDemo: true,
+        ),
+      ];
+    }
+    if (regionId == 'SOUTH') {
+      return [
+        PhotoComparisonModel(
+          id: 'demo-cmp-s01',
+          beforeRecordId: 'demo-photo-s01',
+          afterRecordId: 'demo-photo-s02',
+          relatedCaseId: 'RA-S-001',
+          description: '【南區 Demo 改善對照】S2區 超純水儲槽局限空間入口氣體量測與通風改善紀錄（不代表正式結案）。',
+          createdAt: DateTime(2026, 12, 28, 14, 30),
+          isDemo: true,
+        ),
+      ];
+    }
+    return _buildDemoComparisons();
   }
 
   @override

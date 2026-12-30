@@ -6,6 +6,7 @@ import '../../core/widgets/section_card.dart';
 import '../../core/widgets/status_badge.dart';
 import '../../data/models/regulation_qa_models.dart';
 import 'qa_controller.dart';
+import 'regulation_article_detail_view.dart';
 import 'widgets/qa_answer_section.dart';
 
 class QaView extends GetView<QaController> {
@@ -113,6 +114,21 @@ class QaView extends GetView<QaController> {
                             controller.setHighlightFilterMode,
                         onOpenOfficialUrl: controller.openOfficialUrl,
                         onSelectClarification: controller.submitClarification,
+                        onStartNewQuery: controller.startNewQuery,
+                        onOpenArticleDetail: (citation) {
+                          Get.to<dynamic>(
+                            () => RegulationArticleDetailView(
+                              citation: citation,
+                              highlights: resp.highlightsForArticle(
+                                citation.articleId,
+                              ),
+                              userQuery: controller.activeQuery.value,
+                              highlightFilterMode:
+                                  controller.highlightFilterMode.value,
+                              onOpenOfficialUrl: controller.openOfficialUrl,
+                            ),
+                          );
+                        },
                       ),
                     );
                   }
@@ -279,29 +295,45 @@ class QaView extends GetView<QaController> {
             );
           }),
           const SizedBox(height: 12),
-          Obx(
-            () => SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: controller.isLoading.value
-                    ? null
-                    : controller.submitQuery,
-                icon: controller.isLoading.value
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.search_rounded),
-                label: Text(
-                  controller.isLoading.value ? '正在查詢官方法規...' : '送出法規查詢',
+          Obx(() {
+            final hasResultOrError =
+                controller.response.value != null ||
+                controller.errorMessage.value != null ||
+                controller.activeQuery.value.isNotEmpty;
+            return Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: controller.isLoading.value
+                        ? null
+                        : controller.submitQuery,
+                    icon: controller.isLoading.value
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.search_rounded),
+                    label: Text(
+                      controller.isLoading.value ? '正在查詢官方法規...' : '送出法規查詢',
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          ),
+                if (hasResultOrError && !controller.isLoading.value) ...[
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    key: const Key('qa_new_query_button'),
+                    onPressed: controller.startNewQuery,
+                    icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                    label: const Text('重新查詢'),
+                  ),
+                ],
+              ],
+            );
+          }),
         ],
       ),
     );
@@ -398,17 +430,19 @@ class QaView extends GetView<QaController> {
             ),
           ),
           const SizedBox(height: 12),
-          Row(
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
             children: [
               FilledButton.icon(
                 onPressed: controller.retryLastQuery,
                 icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('重新查詢'),
+                label: const Text('重試此次查詢'),
               ),
-              const SizedBox(width: 10),
-              OutlinedButton(
-                onPressed: () => controller.errorMessage.value = null,
-                child: const Text('關閉提示'),
+              OutlinedButton.icon(
+                onPressed: controller.startNewQuery,
+                icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                label: const Text('重新查詢'),
               ),
             ],
           ),

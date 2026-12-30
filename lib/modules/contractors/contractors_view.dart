@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../app/theme/app_colors.dart';
+import '../../core/widgets/active_region_chip.dart';
 import '../../core/widgets/demo_banner.dart';
 import '../../core/widgets/empty_state_view.dart';
 import '../../core/widgets/status_badge.dart';
@@ -19,20 +20,11 @@ class ContractorsView extends GetView<ContractorsController> {
         appBar: AppBar(
           title: const Text('承攬商管理'),
           actions: [
+            const Center(child: ActiveRegionChip()),
             IconButton(
               tooltip: '重新整理',
               icon: const Icon(Icons.refresh_rounded),
               onPressed: () => controller.loadContractors(reset: true),
-            ),
-            const Padding(
-              padding: EdgeInsets.only(right: 12),
-              child: Center(
-                child: StatusBadge(
-                  label: '雲端 Demo',
-                  tone: BadgeTone.info,
-                  compact: true,
-                ),
-              ),
             ),
           ],
         ),

@@ -14,8 +14,13 @@ void main() {
 
 class SafeSiteMobileApp extends StatelessWidget {
   final Bindings? initialBinding;
+  final String initialRoute;
 
-  const SafeSiteMobileApp({super.key, this.initialBinding});
+  const SafeSiteMobileApp({
+    super.key,
+    this.initialBinding,
+    this.initialRoute = AppRoutes.login,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +37,7 @@ class SafeSiteMobileApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       initialBinding: initialBinding ?? InitialBinding(),
-      initialRoute: AppRoutes.home,
+      initialRoute: initialRoute,
       getPages: AppPages.pages,
     );
   }

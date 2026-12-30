@@ -1,18 +1,23 @@
 import 'package:get/get.dart';
 import '../../core/network/api_client.dart';
+import '../../core/network/auth_api_service.dart';
 import '../../core/network/contractor_worker_api_service.dart';
+import '../../core/network/esg_api_service.dart';
 import '../../core/network/photo_api_service.dart';
 import '../../core/network/regulation_api_service.dart';
+import '../../core/storage/auth_session_controller.dart';
 import '../../core/storage/demo_auth_session.dart';
 import '../../core/storage/local_storage_service.dart';
 import '../../core/storage/photo_file_storage_service.dart';
 import '../../core/storage/r2_upload_gateway.dart';
 import '../../data/repositories/attendance_repository.dart';
 import '../../data/repositories/contractor_repository.dart';
+import '../../data/repositories/esg_repository.dart';
 import '../../data/repositories/photo_repository.dart';
 import '../../data/repositories/regulation_repository.dart';
 import '../../modules/attendance/attendance_controller.dart';
 import '../../modules/contractors/contractors_controller.dart';
+import '../../modules/home/esg_controller.dart';
 import '../../modules/photos/photos_controller.dart';
 import '../../modules/qa/qa_controller.dart';
 import '../routes/main_shell_view.dart';
@@ -30,6 +35,23 @@ class InitialBinding extends Bindings {
       permanent: true,
     );
     final apiClient = Get.put<ApiClient>(ApiClient(), permanent: true);
+
+    // Day 6 Auth & Regional Session
+    final authApiService = Get.put<AuthApiService>(
+      AuthApiService(apiClient),
+      permanent: true,
+    );
+    final authSession = Get.put<AuthSessionController>(
+      AuthSessionController(authApiService, storage, demoAuthSession),
+      permanent: true,
+    );
+
+    // Day 6 ESG Safety Performance API
+    final esgApiService = Get.put<EsgApiService>(
+      EsgApiService(apiClient, authSession),
+      permanent: true,
+    );
+
     final regulationApiService = Get.put<RegulationApiService>(
       RegulationApiService(apiClient),
       permanent: true,
@@ -52,6 +74,10 @@ class InitialBinding extends Bindings {
     );
 
     // Repositories
+    final esgRepo = Get.put<EsgRepository>(
+      WorkerEsgRepository(esgApiService),
+      permanent: true,
+    );
     final regulationRepo = Get.put<RegulationRepository>(
       DefaultRegulationRepository(
         apiService: regulationApiService,
@@ -78,6 +104,10 @@ class InitialBinding extends Bindings {
 
     // Controllers
     Get.put<MainShellController>(MainShellController(), permanent: true);
+    Get.put<EsgController>(
+      EsgController(esgRepo, authSession),
+      permanent: true,
+    );
     Get.put<QaController>(QaController(regulationRepo), permanent: true);
     Get.put<PhotosController>(PhotosController(photoRepo), permanent: true);
     Get.put<ContractorsController>(

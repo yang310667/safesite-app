@@ -2,23 +2,30 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:safesite_app/app/routes/app_routes.dart';
 import 'package:safesite_app/app/routes/main_shell_view.dart';
 import 'package:safesite_app/core/network/api_client.dart';
+import 'package:safesite_app/core/network/auth_api_service.dart';
 import 'package:safesite_app/core/network/photo_api_service.dart';
+import 'package:safesite_app/core/storage/auth_session_controller.dart';
 import 'package:safesite_app/core/storage/demo_auth_session.dart';
 import 'package:safesite_app/core/storage/local_storage_service.dart';
 import 'package:safesite_app/core/storage/photo_file_storage_service.dart';
 import 'package:safesite_app/core/storage/r2_upload_gateway.dart';
+import 'package:safesite_app/data/models/auth_models.dart';
 import 'package:safesite_app/data/models/contractor_model.dart';
+import 'package:safesite_app/data/models/esg_models.dart';
 import 'package:safesite_app/data/models/regulation_qa_models.dart';
 import 'package:safesite_app/data/models/worker_attendance_model.dart';
 import 'package:safesite_app/data/repositories/attendance_repository.dart';
 import 'package:safesite_app/data/repositories/contractor_repository.dart';
+import 'package:safesite_app/data/repositories/esg_repository.dart';
 import 'package:safesite_app/data/repositories/photo_repository.dart';
 import 'package:safesite_app/data/repositories/regulation_repository.dart';
 import 'package:safesite_app/main.dart';
 import 'package:safesite_app/modules/attendance/attendance_controller.dart';
 import 'package:safesite_app/modules/contractors/contractors_controller.dart';
+import 'package:safesite_app/modules/home/esg_controller.dart';
 import 'package:safesite_app/modules/photos/photos_controller.dart';
 import 'package:safesite_app/modules/qa/qa_controller.dart';
 
@@ -222,6 +229,29 @@ class _StubAttendanceRepo implements AttendanceRepository {
   }) async => throw UnimplementedError();
 }
 
+class _StubEsgRepo implements EsgRepository {
+  @override
+  Future<EsgOverviewModel> getOverview({
+    required String regionId,
+    int year = 2026,
+    String period = 'YTD',
+  }) async => EsgOverviewModel(
+    year: year,
+    period: period,
+    periodLabel: '$year 全年累計 (YTD)',
+    regionFilter: regionId,
+    isDemoData: true,
+    disclaimer: '',
+    warningThresholdDisclaimer: '',
+    sourceTitle: '公開 ESG 報告',
+    sourceUrl: '',
+    sourcePage: 171,
+    lastUpdatedAt: '2026-12-30T01:00:00Z',
+    kpis: EsgKpiCardModel.emptyPlaceholders(reason: '達標'),
+    monthlyTrends: const [],
+  );
+}
+
 class _Day5Binding extends Bindings {
   @override
   void dependencies() {
@@ -230,17 +260,54 @@ class _Day5Binding extends Bindings {
       DemoAuthSessionService(),
       permanent: true,
     );
+    final apiClient = ApiClient();
+    final authSession = Get.put<AuthSessionController>(
+      AuthSessionController(
+        AuthApiService(apiClient),
+        storage,
+        auth,
+        initialSession: AuthSessionModel(
+          token: 'test-token',
+          expiresAt: '2099-01-01T00:00:00Z',
+          user: const AuthUserProfile(
+            id: 'USR-DEMO-N',
+            username: 'demo_north',
+            displayName: '北區工安示範員',
+            companyName: 'SafeSite Demo',
+            contractorId: null,
+            roleCode: 'SAFETY_OFFICER',
+            roleName: '工安管理人員',
+            primaryRegionId: 'NORTH',
+            primaryRegionName: '北區',
+            primarySiteId: 'SITE-FAB-X1',
+            primarySiteName: '新竹先進製程晶圓廠新建工程 (Fab-X1)',
+            assignedRegionIds: ['NORTH'],
+            status: 'ACTIVE',
+            isDemo: true,
+            mustChangePassword: false,
+          ),
+          authorizedRegions: [RegionInfo.fallbackRegions.first],
+          activeRegion: RegionInfo.fallbackRegions.first,
+          permissions: const ['esg.read'],
+        ),
+      ),
+      permanent: true,
+    );
     final cRepo = _StubContractorRepo();
     final aRepo = _StubAttendanceRepo();
     final photoRepo = LocalPhotoRepository(
       storage: storage,
       fileStorage: PhotoFileStorageService(),
       cloudUploadGateway: WorkerR2PhotoGateway(
-        PhotoApiService(ApiClient()),
+        PhotoApiService(apiClient),
         auth,
       ),
     );
     Get.put<MainShellController>(MainShellController(), permanent: true);
+    Get.put<EsgController>(
+      EsgController(_StubEsgRepo(), authSession),
+      permanent: true,
+    );
     Get.put<QaController>(QaController(_SlowRegRepo()), permanent: true);
     Get.put<PhotosController>(PhotosController(photoRepo), permanent: true);
     Get.put<ContractorsController>(
@@ -322,25 +389,33 @@ void main() {
               size: device.size,
               textScaler: TextScaler.linear(device.textScale),
             ),
-            child: SafeSiteMobileApp(initialBinding: _Day5Binding()),
+            child: SafeSiteMobileApp(
+              initialBinding: _Day5Binding(),
+              initialRoute: AppRoutes.home,
+            ),
           ),
         );
         await tester.pumpAndSettle();
 
-        // Tab 0: 法規快查
+        // Tab 0: 首頁 ESG
+        expect(find.text('ESG 營建工地安全績效'), findsOneWidget);
+
+        // Tab 1: 法規快查
+        await tester.tap(find.text('法規快查'));
+        await tester.pumpAndSettle();
         expect(find.text('AI 工安法規快查'), findsOneWidget);
 
-        // Tab 1: 照片紀錄
+        // Tab 2: 照片紀錄
         await tester.tap(find.text('照片紀錄'));
         await tester.pumpAndSettle();
         expect(find.text('工地照片紀錄'), findsOneWidget);
 
-        // Tab 2: 承攬商
+        // Tab 3: 承攬商
         await tester.tap(find.text('承攬商'));
         await tester.pumpAndSettle();
         expect(find.text('承攬商管理'), findsOneWidget);
 
-        // Tab 3: 人員進場
+        // Tab 4: 人員進場
         await tester.tap(find.text('人員進場'));
         await tester.pumpAndSettle();
         expect(find.text('人員進場管理'), findsOneWidget);

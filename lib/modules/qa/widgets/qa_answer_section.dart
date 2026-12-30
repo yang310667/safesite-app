@@ -20,6 +20,8 @@ class QaAnswerSection extends StatelessWidget {
   final ValueChanged<HighlightFilterMode> onHighlightFilterChanged;
   final ValueChanged<String> onOpenOfficialUrl;
   final ValueChanged<String> onSelectClarification;
+  final VoidCallback? onStartNewQuery;
+  final ValueChanged<RegulationCitation>? onOpenArticleDetail;
 
   const QaAnswerSection({
     super.key,
@@ -29,6 +31,8 @@ class QaAnswerSection extends StatelessWidget {
     required this.onHighlightFilterChanged,
     required this.onOpenOfficialUrl,
     required this.onSelectClarification,
+    this.onStartNewQuery,
+    this.onOpenArticleDetail,
   });
 
   @override
@@ -95,35 +99,164 @@ class QaAnswerSection extends StatelessWidget {
         '回應 ${response.responseTime} ms',
     ];
 
+    final intent = response.intentAnalysis;
+    final guidance = response.noDirectRuleGuidance;
+    final isNoDirectRule = response.isNoDirectRule;
+
     return SectionCard(
       title: '1. 直接答案',
-      icon: Icons.verified_rounded,
-      accentColor: AppColors.primary,
+      icon: isNoDirectRule
+          ? Icons.info_outline_rounded
+          : Icons.verified_rounded,
+      accentColor: isNoDirectRule ? AppColors.warning : AppColors.primary,
       trailing: StatusBadge(
-        label: response.verificationStatus.contains('VERIFIED')
+        label: isNoDirectRule
+            ? '無直接明文規範'
+            : (response.verificationStatus.contains('VERIFIED') ||
+                  response.verificationStatus == 'PASSED')
             ? '法規核對完成'
             : response.status == 'error'
             ? '查詢異常'
             : '法規回覆',
-        tone: response.status == 'error' ? BadgeTone.danger : BadgeTone.primary,
+        tone: isNoDirectRule
+            ? BadgeTone.warning
+            : response.status == 'error'
+            ? BadgeTone.danger
+            : BadgeTone.primary,
         compact: true,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          HighlightedLegalText(
-            text: response.answer.isNotEmpty
-                ? response.answer
-                : '後端未回傳摘要文字，請查閱下方引用的官方法規條文。',
-            userQuery: userQuery,
-            filterMode: highlightFilterMode,
-            baseStyle: const TextStyle(
-              fontSize: 15,
-              height: 1.75,
-              letterSpacing: 0.15,
-              color: AppColors.textPrimary,
+          if (intent != null &&
+              (intent.topic.isNotEmpty ||
+                  (intent.targetObject != null &&
+                      intent.targetObject!.isNotEmpty))) ...[
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                if (intent.topic.isNotEmpty)
+                  StatusBadge(
+                    label: '主題：${intent.topic}',
+                    tone: BadgeTone.primary,
+                    compact: true,
+                  ),
+                if (intent.targetObject != null &&
+                    intent.targetObject!.isNotEmpty)
+                  StatusBadge(
+                    label: '對象：${intent.targetObject}',
+                    tone: BadgeTone.info,
+                    compact: true,
+                  ),
+                if (intent.queryPurpose.isNotEmpty)
+                  StatusBadge(
+                    label: '目的：${intent.queryPurpose}',
+                    tone: BadgeTone.warning,
+                    compact: true,
+                  ),
+              ],
             ),
-          ),
+            const SizedBox(height: 10),
+          ],
+          if (guidance != null) ...[
+            Container(
+              key: const Key('qa_no_direct_rule_card'),
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.warningBg,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.warningBorder),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        size: 18,
+                        color: AppColors.warning,
+                      ),
+                      SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          '目前未找到直接數值或明文規範（已阻斷推論）',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.warning,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (guidance.missingDetail.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      guidance.missingDetail,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        height: 1.55,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
+                  if (guidance.relatedRegulationNote.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    _buildGuidanceRow(
+                      '相關法規依據',
+                      guidance.relatedRegulationNote,
+                      AppColors.primary,
+                    ),
+                  ],
+                  if (guidance.ownerSpecNote.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    _buildGuidanceRow(
+                      '業主／內部規範',
+                      guidance.ownerSpecNote,
+                      AppColors.info,
+                    ),
+                  ],
+                  if (guidance.generalSafetyAdvice.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    _buildGuidanceRow(
+                      '一般安全建議',
+                      guidance.generalSafetyAdvice,
+                      AppColors.warning,
+                    ),
+                  ],
+                  if (guidance.clarificationPrompt.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      guidance.clarificationPrompt,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        height: 1.5,
+                        color: AppColors.textSecondary,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ] else
+            HighlightedLegalText(
+              text: response.answer.isNotEmpty
+                  ? response.answer
+                  : '後端未回傳摘要文字，請查閱下方引用的官方法規條文。',
+              userQuery: userQuery,
+              filterMode: highlightFilterMode,
+              baseStyle: const TextStyle(
+                fontSize: 15,
+                height: 1.75,
+                letterSpacing: 0.15,
+                color: AppColors.textPrimary,
+              ),
+            ),
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,
@@ -145,8 +278,57 @@ class QaAnswerSection extends StatelessWidget {
               style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
             ),
           ],
+          if (onStartNewQuery != null) ...[
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: onStartNewQuery,
+                icon: const Icon(Icons.restart_alt_rounded, size: 17),
+                label: const Text('清空並重新查詢'),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _buildGuidanceRow(String tag, String text, Color accent) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          margin: const EdgeInsets.only(top: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: Text(
+            tag,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: accent,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+              fontSize: 12.5,
+              height: 1.5,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -455,6 +637,25 @@ class QaAnswerSection extends StatelessWidget {
                       fontSize: 12,
                       color: AppColors.warning,
                       fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+                if (onOpenArticleDetail != null) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: OutlinedButton.icon(
+                      key: Key('open_article_detail_${c.articleId}'),
+                      onPressed: () => onOpenArticleDetail!(c),
+                      icon: const Icon(Icons.article_outlined, size: 16),
+                      label: const Text('查看完整條文'),
+                      style: OutlinedButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                      ),
                     ),
                   ),
                 ],

@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import '../../app/theme/app_colors.dart';
+import '../../core/widgets/active_region_chip.dart';
 import '../../core/widgets/empty_state_view.dart';
 import '../../core/widgets/status_badge.dart';
 import '../../data/models/photo_record_model.dart';
@@ -21,6 +22,7 @@ class PhotosView extends GetView<PhotosController> {
       appBar: AppBar(
         title: const Text('工地照片紀錄'),
         actions: [
+          const Center(child: ActiveRegionChip()),
           IconButton(
             tooltip: '改善前後比較',
             icon: const Icon(Icons.compare_rounded),
