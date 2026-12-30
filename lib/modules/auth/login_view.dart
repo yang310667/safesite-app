@@ -26,21 +26,59 @@ class LoginView extends StatelessWidget {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 460),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _buildBrandHeader(context),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 12),
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(18),
-                      child: Obx(
-                        () => Column(
+                      child: Obx(() {
+                        final expiredNotice = Get.find<AuthSessionController>()
+                            .lastExpiredNotice
+                            .value;
+                        return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            if (expiredNotice != null &&
+                                expiredNotice.isNotEmpty) ...[
+                              Container(
+                                key: const Key('login_expired_notice'),
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: AppColors.warningBg,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: AppColors.warningBorder,
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.timer_off_outlined,
+                                      size: 18,
+                                      color: AppColors.warning,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        expiredNotice,
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          color: AppColors.warning,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                            ],
                             _buildModeSwitcher(controller),
                             const SizedBox(height: 16),
                             if (controller.loginMode.value ==
@@ -96,17 +134,21 @@ class LoginView extends StatelessWidget {
                               ),
                             ),
                           ],
-                        ),
-                      ),
+                        );
+                      }),
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'SafeSite Mobile 與 SafeSite Web 共用 Cloudflare 後端認證與區域資料隔離',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
+                  const SizedBox(height: 10),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Text(
+                      'SafeSite Mobile 與 SafeSite Web 共用 Cloudflare 後端認證與區域資料隔離',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textMuted,
+                        height: 1.35,
+                      ),
+                    ),
                   ),
                 ],
               ),

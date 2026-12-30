@@ -408,123 +408,151 @@ class PhotosView extends GetView<PhotosController> {
   }
 
   Future<void> _openSyncAndAuthSheet(BuildContext context) async {
-    final tokenCtrl = TextEditingController();
-    final userCtrl = TextEditingController(
-      text: controller.activeCloudUser.value,
-    );
-
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            4,
-            16,
-            MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: Obx(() {
-            final authed = controller.hasCloudAuth.value;
-            final pending = controller.pendingSyncCount;
-            final syncing = controller.isSyncingQueue.value;
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  '隔離 Demo 雲端同步與授權設定',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
+      builder: (ctx) => _PhotoSyncAuthSheet(controller: controller),
+    );
+  }
+}
+
+class _PhotoSyncAuthSheet extends StatefulWidget {
+  final PhotosController controller;
+
+  const _PhotoSyncAuthSheet({required this.controller});
+
+  @override
+  State<_PhotoSyncAuthSheet> createState() => _PhotoSyncAuthSheetState();
+}
+
+class _PhotoSyncAuthSheetState extends State<_PhotoSyncAuthSheet> {
+  late final TextEditingController _tokenCtrl;
+  late final TextEditingController _userCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _tokenCtrl = TextEditingController();
+    _userCtrl = TextEditingController(
+      text: widget.controller.activeCloudUser.value,
+    );
+  }
+
+  @override
+  void dispose() {
+    _tokenCtrl.dispose();
+    _userCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = widget.controller;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          4,
+          16,
+          MediaQuery.of(context).viewInsets.bottom + 20,
+        ),
+        child: Obx(() {
+          final authed = controller.hasCloudAuth.value;
+          final pending = controller.pendingSyncCount;
+          final syncing = controller.isSyncingQueue.value;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                '隔離 Demo 雲端同步與授權設定',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  authed
-                      ? '目前狀態：已設定執行期測試憑證（使用者 ${controller.activeCloudUser.value}），待同步筆數：$pending 筆。'
-                      : '目前狀態：未授權（僅本機模式）。無有效測試憑證時不會寫入 Cloudflare Worker API。',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.textSecondary,
-                  ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                authed
+                    ? '目前狀態：已設定執行期測試憑證（使用者 ${controller.activeCloudUser.value}），待同步筆數：$pending 筆。'
+                    : '目前狀態：未授權（僅本機模式）。無有效測試憑證時不會寫入 Cloudflare Worker API。',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.textSecondary,
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: tokenCtrl,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: '測試授權憑證（僅存於本次記憶體，不寫入 APK）',
-                    hintText: '輸入 DEMO_PHOTO_API_TOKEN',
-                  ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _tokenCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: '測試授權憑證（僅存於本次記憶體，不寫入 APK）',
+                  hintText: '輸入 DEMO_PHOTO_API_TOKEN',
                 ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: userCtrl,
-                  decoration: const InputDecoration(labelText: '測試使用者識別碼（選填）'),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    if (authed)
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () {
-                            controller.clearCloudAuthorization();
-                            Navigator.of(ctx).pop();
-                          },
-                          child: const Text('登出憑證'),
-                        ),
-                      ),
-                    if (authed) const SizedBox(width: 10),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _userCtrl,
+                decoration: const InputDecoration(labelText: '測試使用者識別碼（選填）'),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  if (authed)
                     Expanded(
-                      child: FilledButton(
+                      child: OutlinedButton(
                         onPressed: () {
-                          if (tokenCtrl.text.trim().isNotEmpty) {
-                            controller.setCloudAuthorization(
-                              token: tokenCtrl.text,
-                              userId: userCtrl.text,
-                            );
-                          }
-                          Navigator.of(ctx).pop();
+                          controller.clearCloudAuthorization();
+                          Navigator.of(context).pop();
                         },
-                        child: const Text('套用憑證'),
+                        child: const Text('登出憑證'),
                       ),
                     ),
-                  ],
-                ),
-                if (authed) ...[
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.tonalIcon(
-                      onPressed: syncing
-                          ? null
-                          : () async {
-                              final res = await controller.syncPendingQueue();
-                              if (ctx.mounted) Navigator.of(ctx).pop();
-                              Get.snackbar(
-                                '前景佇列同步完成',
-                                '成功 ${res.synced} 筆、失敗 ${res.failed} 筆（失敗照片均安全保留於本機）。',
-                                snackPosition: SnackPosition.BOTTOM,
-                              );
-                            },
-                      icon: const Icon(Icons.sync_rounded, size: 18),
-                      label: Text(syncing ? '同步中...' : '立即補傳待同步佇列 ($pending)'),
+                  if (authed) const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () {
+                        if (_tokenCtrl.text.trim().isNotEmpty) {
+                          controller.setCloudAuthorization(
+                            token: _tokenCtrl.text,
+                            userId: _userCtrl.text,
+                          );
+                        }
+                        Navigator.of(context).pop();
+                      },
+                      child: const Text('套用憑證'),
                     ),
                   ),
                 ],
+              ),
+              if (authed) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.tonalIcon(
+                    onPressed: syncing
+                        ? null
+                        : () async {
+                            final res = await controller.syncPendingQueue();
+                            if (context.mounted) Navigator.of(context).pop();
+                            Get.snackbar(
+                              '前景佇列同步完成',
+                              '成功 ${res.synced} 筆、失敗 ${res.failed} 筆（失敗照片均安全保留於本機）。',
+                              snackPosition: SnackPosition.BOTTOM,
+                            );
+                          },
+                    icon: const Icon(Icons.sync_rounded, size: 18),
+                    label: Text(syncing ? '同步中...' : '立即補傳待同步佇列 ($pending)'),
+                  ),
+                ),
               ],
-            );
-          }),
-        ),
+            ],
+          );
+        }),
       ),
     );
-
-    tokenCtrl.dispose();
-    userCtrl.dispose();
   }
 }
 

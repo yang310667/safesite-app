@@ -5,10 +5,13 @@ import '../../app/routes/main_shell_view.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/network/api_client.dart';
 import '../../core/storage/auth_session_controller.dart';
+import '../../core/storage/mascot_preference_controller.dart';
 import '../../data/models/auth_models.dart';
 import '../../data/models/esg_models.dart';
+import '../auth/account_profile_view.dart';
 import 'esg_controller.dart';
 import 'esg_detail_view.dart';
+import 'widgets/black_cat_mascot.dart';
 
 /// Day 6 Post-Login Home Dashboard:
 /// - Top Region + Site + Demo banner with Region Switch & Logout controls
@@ -21,6 +24,9 @@ class HomeDashboardView extends GetView<EsgController> {
   Widget build(BuildContext context) {
     final auth = Get.find<AuthSessionController>();
     final shell = Get.find<MainShellController>();
+    final mascotPref = Get.isRegistered<MascotPreferenceController>()
+        ? Get.find<MascotPreferenceController>()
+        : null;
 
     return Scaffold(
       appBar: AppBar(
@@ -85,6 +91,12 @@ class HomeDashboardView extends GetView<EsgController> {
           );
         }),
         actions: [
+          IconButton(
+            key: const Key('home_profile_btn'),
+            tooltip: '個人帳號與安全',
+            onPressed: () => Get.to<dynamic>(() => const AccountProfileView()),
+            icon: const Icon(Icons.account_circle_outlined),
+          ),
           IconButton(
             key: const Key('home_switch_region_btn'),
             tooltip: '切換區域',
@@ -151,7 +163,16 @@ class HomeDashboardView extends GetView<EsgController> {
                 ),
                 const SizedBox(height: 10),
                 _CoreFeatureGrid(
+                  canAccessPhotos: auth.canAccessPhotos,
+                  canAccessContractors: auth.canAccessContractors,
+                  isGeneralUser: auth.isGeneralUser,
                   onSelectFeatureTab: (tabIndex) => shell.selectTab(tabIndex),
+                ),
+                // Day 9: Dedicated Home-only black cat mascot footer (stops when leaving Home)
+                BlackCatMascot(
+                  isHomeTabActive:
+                      shell.currentIndex.value == MainShellController.tabHome,
+                  enabled: mascotPref?.isEnabled.value ?? true,
                 ),
               ],
             ),
@@ -635,9 +656,17 @@ class _EsgKpiSummaryCard extends StatelessWidget {
 }
 
 class _CoreFeatureGrid extends StatelessWidget {
+  final bool canAccessPhotos;
+  final bool canAccessContractors;
+  final bool isGeneralUser;
   final ValueChanged<int> onSelectFeatureTab;
 
-  const _CoreFeatureGrid({required this.onSelectFeatureTab});
+  const _CoreFeatureGrid({
+    this.canAccessPhotos = true,
+    this.canAccessContractors = true,
+    this.isGeneralUser = false,
+    required this.onSelectFeatureTab,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -649,23 +678,25 @@ class _CoreFeatureGrid extends StatelessWidget {
         color: AppColors.primary,
         tabIndex: 1,
       ),
-      const _FeatureItem(
-        title: '工地照片紀錄',
-        subtitle: '拍照、改善前後對照與雲端同步',
-        icon: Icons.photo_camera_rounded,
-        color: AppColors.info,
-        tabIndex: 2,
-      ),
-      const _FeatureItem(
-        title: '承攬商管理',
-        subtitle: '本區承攬商名單與缺失狀態',
-        icon: Icons.business_rounded,
-        color: AppColors.warning,
-        tabIndex: 3,
-      ),
-      const _FeatureItem(
-        title: '人員與進場管理',
-        subtitle: 'QR Code 查核與本區進出場',
+      if (canAccessPhotos)
+        const _FeatureItem(
+          title: '工地照片紀錄',
+          subtitle: '拍照、改善前後對照與雲端同步',
+          icon: Icons.photo_camera_rounded,
+          color: AppColors.info,
+          tabIndex: 2,
+        ),
+      if (canAccessContractors)
+        const _FeatureItem(
+          title: '承攬商管理',
+          subtitle: '本區承攬商名單與缺失狀態',
+          icon: Icons.business_rounded,
+          color: AppColors.warning,
+          tabIndex: 3,
+        ),
+      _FeatureItem(
+        title: isGeneralUser ? '個人進場資訊' : '人員與進場管理',
+        subtitle: isGeneralUser ? '檢視個人進場資格與紀錄' : 'QR Code 查核與本區進出場',
         icon: Icons.badge_rounded,
         color: AppColors.success,
         tabIndex: 4,

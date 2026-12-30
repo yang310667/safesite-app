@@ -93,14 +93,18 @@ class AuthUserProfile {
   final String? contractorId;
   final String roleCode;
   final String roleName;
+  final String? safetyTierCode;
+  final String? safetyTierName;
   final String primaryRegionId;
   final String primaryRegionName;
   final String primarySiteId;
   final String primarySiteName;
   final List<String> assignedRegionIds;
+  final List<String> assignedProjectIds;
   final String status;
   final bool isDemo;
   final bool mustChangePassword;
+  final String? lastLoginAt;
 
   const AuthUserProfile({
     required this.id,
@@ -110,23 +114,40 @@ class AuthUserProfile {
     required this.contractorId,
     required this.roleCode,
     required this.roleName,
+    this.safetyTierCode,
+    this.safetyTierName,
     required this.primaryRegionId,
     required this.primaryRegionName,
     required this.primarySiteId,
     required this.primarySiteName,
     required this.assignedRegionIds,
+    this.assignedProjectIds = const [],
     required this.status,
     required this.isDemo,
     required this.mustChangePassword,
+    this.lastLoginAt,
   });
+
+  bool get isGeneralUser => roleCode == 'GENERAL_USER';
+  bool get isContractor => roleCode == 'CONTRACTOR';
+  bool get isDemoGuest => isDemo || roleCode == 'DEMO_GUEST';
+  bool get isViewer => roleCode == 'VIEWER';
+
+  bool get canAccessPhotos => !isGeneralUser;
+  bool get canAccessContractors => !isGeneralUser;
+  bool get canAccessAttendance => true;
 
   bool get canPerformSiteWrites =>
       roleCode == 'SUPER_ADMIN' ||
       roleCode == 'REGION_ADMIN' ||
       roleCode == 'SAFETY_OFFICER';
 
+  bool get canMutatePhotos => canPerformSiteWrites || isContractor;
+  bool get canMutateAttendance => canPerformSiteWrites;
+
   factory AuthUserProfile.fromJson(Map<String, dynamic> json) {
     final rawRegions = json['assignedRegionIds'] as List? ?? const [];
+    final rawProjects = json['assignedProjectIds'] as List? ?? const [];
     return AuthUserProfile(
       id: json['id']?.toString() ?? '',
       username: json['username']?.toString() ?? '',
@@ -135,6 +156,8 @@ class AuthUserProfile {
       contractorId: json['contractorId']?.toString(),
       roleCode: json['roleCode']?.toString() ?? 'VIEWER',
       roleName: json['roleName']?.toString() ?? '唯讀使用者',
+      safetyTierCode: json['safetyTierCode']?.toString(),
+      safetyTierName: json['safetyTierName']?.toString(),
       primaryRegionId: (json['primaryRegionId'] ?? 'NORTH')
           .toString()
           .toUpperCase(),
@@ -144,9 +167,11 @@ class AuthUserProfile {
       assignedRegionIds: rawRegions
           .map((e) => e.toString().toUpperCase())
           .toList(),
+      assignedProjectIds: rawProjects.map((e) => e.toString()).toList(),
       status: json['status']?.toString() ?? 'ACTIVE',
       isDemo: json['isDemo'] == true,
       mustChangePassword: json['mustChangePassword'] == true,
+      lastLoginAt: json['lastLoginAt']?.toString(),
     );
   }
 
@@ -158,14 +183,18 @@ class AuthUserProfile {
     'contractorId': contractorId,
     'roleCode': roleCode,
     'roleName': roleName,
+    'safetyTierCode': safetyTierCode,
+    'safetyTierName': safetyTierName,
     'primaryRegionId': primaryRegionId,
     'primaryRegionName': primaryRegionName,
     'primarySiteId': primarySiteId,
     'primarySiteName': primarySiteName,
     'assignedRegionIds': assignedRegionIds,
+    'assignedProjectIds': assignedProjectIds,
     'status': status,
     'isDemo': isDemo,
     'mustChangePassword': mustChangePassword,
+    'lastLoginAt': lastLoginAt,
   };
 }
 
@@ -191,6 +220,9 @@ class AuthSessionModel {
     if (dt == null) return false;
     return dt.isBefore(DateTime.now());
   }
+
+  bool hasPermission(String permissionCode) =>
+      permissions.contains(permissionCode);
 
   AuthSessionModel copyWith({
     String? expiresAt,
@@ -243,19 +275,22 @@ class AuthSessionModel {
     );
   }
 
-  Map<String, dynamic> toJson() => {
-    'token': token,
+  /// Metadata-only JSON (excludes raw session token so token is ONLY persisted
+  /// in OS encrypted storage via `SecureTokenStorage`).
+  Map<String, dynamic> toMetadataJson() => {
     'expiresAt': expiresAt,
     'user': user.toJson(),
     'authorizedRegions': authorizedRegions.map((r) => r.toJson()).toList(),
     'activeRegion': activeRegion.toJson(),
     'permissions': permissions,
   };
+
+  Map<String, dynamic> toJson() => {'token': token, ...toMetadataJson()};
 }
 
 /// Public non-admin Demo sandbox presets aligned with SafeSite Web `LoginPage.vue`.
 /// SECURITY:
-/// - Contains ONLY the 3 public sandbox demo accounts (`SAFETY_OFFICER`, is_demo=1).
+/// - Contains ONLY the 3 public sandbox demo accounts (`is_demo=1`).
 /// - Formal accounts and API secrets are STRICTLY NEVER stored in Flutter source.
 class DemoRegionPreset {
   final String regionId;

@@ -8,8 +8,11 @@ import '../../core/network/regulation_api_service.dart';
 import '../../core/storage/auth_session_controller.dart';
 import '../../core/storage/demo_auth_session.dart';
 import '../../core/storage/local_storage_service.dart';
+import '../../core/storage/mascot_preference_controller.dart';
 import '../../core/storage/photo_file_storage_service.dart';
 import '../../core/storage/r2_upload_gateway.dart';
+import '../../core/storage/secure_token_storage.dart';
+import '../routes/app_routes.dart';
 import '../../data/repositories/attendance_repository.dart';
 import '../../data/repositories/contractor_repository.dart';
 import '../../data/repositories/esg_repository.dart';
@@ -34,17 +37,41 @@ class InitialBinding extends Bindings {
       DemoAuthSessionService(),
       permanent: true,
     );
+    final mascotPref = Get.put<MascotPreferenceController>(
+      MascotPreferenceController(storage),
+      permanent: true,
+    );
+    mascotPref.loadPreference();
     final apiClient = Get.put<ApiClient>(ApiClient(), permanent: true);
 
-    // Day 6 Auth & Regional Session
+    // Day 6 + Day 8 Auth, OS Secure Storage & Global 401 Timeout Handling
+    final secureTokenStorage = Get.put<SecureTokenStorage>(
+      PlatformSecureTokenStorage(),
+      permanent: true,
+    );
     final authApiService = Get.put<AuthApiService>(
       AuthApiService(apiClient),
       permanent: true,
     );
     final authSession = Get.put<AuthSessionController>(
-      AuthSessionController(authApiService, storage, demoAuthSession),
+      AuthSessionController(
+        authApiService,
+        storage,
+        demoAuthSession,
+        secureStorage: secureTokenStorage,
+        onSessionExpiredRedirect: (reason) async {
+          await Get.offAllNamed<dynamic>(AppRoutes.login);
+          Get.snackbar(
+            '工作階段已失效',
+            reason,
+            snackPosition: SnackPosition.BOTTOM,
+            duration: const Duration(seconds: 4),
+          );
+        },
+      ),
       permanent: true,
     );
+    apiClient.onUnauthorized = authSession.handleSessionExpired;
 
     // Day 6 ESG Safety Performance API
     final esgApiService = Get.put<EsgApiService>(

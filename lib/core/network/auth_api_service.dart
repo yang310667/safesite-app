@@ -100,6 +100,45 @@ class AuthApiService {
     }
   }
 
+  Future<void> changePassword({
+    required String token,
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    try {
+      final response = await _apiClient.dio.post<dynamic>(
+        '/api/auth/change-password',
+        data: {'currentPassword': currentPassword, 'newPassword': newPassword},
+        options: Options(
+          headers: {'Authorization': 'Bearer ${token.trim()}'},
+          validateStatus: (status) => status != null && status < 500,
+        ),
+      );
+      _validateOk(response);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<String> completePasswordReset({
+    required String resetToken,
+    required String newPassword,
+  }) async {
+    try {
+      final response = await _apiClient.dio.post<dynamic>(
+        '/api/auth/complete-password-reset',
+        data: {'resetToken': resetToken.trim(), 'newPassword': newPassword},
+        options: Options(
+          validateStatus: (status) => status != null && status < 500,
+        ),
+      );
+      final data = _validateOk(response);
+      return data['username']?.toString() ?? '';
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
   Map<String, dynamic> _asMap(Response<dynamic> response) {
     final data = response.data;
     if (data is Map<String, dynamic>) return data;

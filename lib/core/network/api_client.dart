@@ -12,10 +12,16 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+typedef SessionExpiredCallback = Future<void> Function(String reason);
+
 class ApiClient {
   late final Dio dio;
 
-  ApiClient({String? baseUrl, Dio? customDio}) {
+  /// Invoked globally whenever an authenticated API request receives HTTP 401
+  /// (expired, revoked, or disabled account session).
+  SessionExpiredCallback? onUnauthorized;
+
+  ApiClient({String? baseUrl, Dio? customDio, this.onUnauthorized}) {
     dio =
         customDio ??
         Dio(
@@ -34,6 +40,52 @@ class ApiClient {
                 ((status >= 200 && status < 300) || status == 400),
           ),
         );
+
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onResponse: (response, handler) {
+          _maybeNotifyUnauthorized(
+            response.requestOptions,
+            response.statusCode,
+            response.data,
+          );
+          handler.next(response);
+        },
+        onError: (err, handler) {
+          _maybeNotifyUnauthorized(
+            err.requestOptions,
+            err.response?.statusCode,
+            err.response?.data,
+          );
+          handler.next(err);
+        },
+      ),
+    );
+  }
+
+  void _maybeNotifyUnauthorized(
+    RequestOptions options,
+    int? statusCode,
+    dynamic data,
+  ) {
+    if (statusCode != 401 || onUnauthorized == null) return;
+    final path = options.path;
+    // Ignore login/password-reset attempts (wrong password 401 is NOT a session timeout)
+    if (path.contains('/api/auth/login') ||
+        path.contains('/api/auth/complete-password-reset')) {
+      return;
+    }
+    final authHeader =
+        options.headers['Authorization']?.toString() ??
+        options.headers['authorization']?.toString() ??
+        '';
+    if (!authHeader.toLowerCase().startsWith('bearer ')) return;
+
+    String reason = '登入工作階段已逾時或遭撤銷，請重新登入。';
+    if (data is Map && data['error'] != null) {
+      reason = data['error'].toString();
+    }
+    onUnauthorized?.call(reason);
   }
 
   Future<Map<String, dynamic>> getJson(
